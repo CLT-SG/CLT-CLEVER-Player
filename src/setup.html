@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>CLEVER Player setup</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #1f1d1d; color: #f4f1ea; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 24px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    p { color: #d7d0c4; }
+    label { display: block; margin: 16px 0 6px; }
+    input { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px; }
+    .meta { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; margin: 18px 0; }
+    .meta dt { color: #b9b1a4; }
+    .otp { font-size: 56px; letter-spacing: 10px; text-align: center; margin: 18px 0; }
+    button { border: 0; border-radius: 999px; padding: 10px 18px; font-size: 16px; cursor: pointer; background: #d8a15a; color: #1f1d1d; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .status { min-height: 24px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Video Wall setup</h1>
+    <p>Confirm the hostname, then start pairing. The Device ID stays the same if the hostname or network changes.</p>
+    <dl class="meta">
+      <dt>Device ID</dt><dd id="deviceId">-</dd>
+      <dt>LAN MAC</dt><dd id="mac">-</dd>
+      <dt>Local IP</dt><dd id="ip">-</dd>
+      <dt>Network</dt><dd id="network">-</dd>
+    </dl>
+    <label for="hostname">Hostname</label>
+    <input id="hostname" maxlength="63" autocomplete="off">
+    <p>
+      <button id="save" type="button">Confirm hostname</button>
+      <button id="pair" type="button" disabled>Start Pairing</button>
+    </p>
+    <section id="pairing" hidden>
+      <h2>Pairing</h2>
+      <div class="otp" id="otp">------</div>
+      <p id="countdown"></p>
+      <p class="status" id="status"></p>
+      <button id="renew" type="button" hidden>Request new OTP</button>
+    </section>
+    <p class="status" id="message"></p>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>

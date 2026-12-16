@@ -10,7 +10,11 @@ const SENSITIVE_KEYS = [
   'private[-_]?key',
   'serialkey',
   'credential',
-  'cookie'
+  'cookie',
+  'otp',
+  'pairingotp',
+  'refreshtoken',
+  'accesstoken'
 ]
 
 const KEY_VALUE_PATTERN = new RegExp(

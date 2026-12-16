@@ -156,6 +156,19 @@ class CreateConfig {
       return
     }
 
+    try {
+      const pairing = require('./src/main/pairing')
+      if (pairing.needsSetupScreen()) {
+        hideConsoleChrome(serverWin)
+        await mainWin.loadURL(getLocalFileUrl('src/setup.html'))
+        if (!mainWin.isVisible()) mainWin.show()
+        mainWin.focus()
+        return
+      }
+    } catch (error) {
+      errorLog.warn('Setup screen check failed', error)
+    }
+
     if (config.serialkey === hash) {
       if (status) {
         playerLog.info('Device connection status online')

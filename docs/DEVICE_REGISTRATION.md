@@ -2,8 +2,11 @@
 
 ## Identity
 
-- Stable `deviceId` in `~/clever-console/device-id.json` (UUID).
-- Survives DHCP / IP changes; duplicates are prevented by `device_id` uniqueness on CLEVER-Service.
+- Permanent 16-digit `deviceId` in `~/clever-console/device-id.json`, stored as a string.
+- Existing UUID files are kept as `legacyDeviceId` so CLEVER-Service can migrate the registered row.
+- The Device ID does not change when the hostname, IP address, or network interface changes.
+- Operators set the hostname and start pairing from the setup screen. CLEVER-Service activates the device with the six-digit OTP shown on the player.
+- After registration, the player polls `POST /api/player/commands` so Service can manage the wall without a fixed local IP.
 
 ## Flow
 

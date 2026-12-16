@@ -358,6 +358,32 @@ function registerIpcHandlers({ getWindows, reloadPlayer }) {
     return QRCode.toDataURL(text, { margin: 1, width: 280 })
   })
 
+  ipcMain.handle('setup-get-state', (event) => {
+    if (!validateSender(event, 'setup-get-state')) return null
+    return require('./pairing').getSetupState()
+  })
+
+  ipcMain.handle('setup-save-hostname', (event, hostname) => {
+    if (!validateSender(event, 'setup-save-hostname')) {
+      throw new Error('Blocked')
+    }
+    return require('./pairing').saveHostname(hostname)
+  })
+
+  ipcMain.handle('setup-start-pairing', async (event) => {
+    if (!validateSender(event, 'setup-start-pairing')) {
+      throw new Error('Blocked')
+    }
+    return require('./pairing').startPairing()
+  })
+
+  ipcMain.on('setup-finished', async (event) => {
+    if (!validateSender(event, 'setup-finished')) return
+    if (typeof reloadPlayer === 'function') {
+      await reloadPlayer()
+    }
+  })
+
   ipcMain.handle('app-get-config', (event) => {
     if (!validateSender(event, 'app-get-config')) {
       return {}

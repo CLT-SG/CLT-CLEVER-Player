@@ -211,6 +211,33 @@ function createApp() {
     origin: true
   }))
 
+  api.use((req, res, next) => {
+    const commandId = req.get('X-Clever-Command-Id') || (req.body && req.body.commandId)
+    if (!commandId || req.method === 'GET') {
+      return next()
+    }
+    try {
+      const deviceId = require('./src/main/device-id')
+      if (!api.locals.inFlightCommands) {
+        api.locals.inFlightCommands = new Set()
+      }
+      const id = String(commandId)
+      if (deviceId.hasExecutedCommand(id) || api.locals.inFlightCommands.has(id)) {
+        return res.status(200).json({ ok: true, duplicate: true })
+      }
+      api.locals.inFlightCommands.add(id)
+      res.on('finish', () => {
+        api.locals.inFlightCommands.delete(id)
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          deviceId.rememberCommandId(id)
+        }
+      })
+    } catch {
+      // Continue if identity storage is unavailable.
+    }
+    next()
+  })
+
   api.get('/api/restartapp', (req, res) => {
     res.end('restarted')
   })
@@ -451,7 +478,7 @@ function createApp() {
       const { getOrCreateDeviceId, getAppliedConfigRevision } = require('./src/main/device-id')
       const registration = require('./src/main/registration')
       deviceId = getOrCreateDeviceId()
-      hostname = require('os').hostname()
+      hostname = require('./src/main/device-info').buildDeviceInfo().hostname
       version = require('./package.json').version
       ctrlType = registration.currentAppliedRole()
       configAppliedRevision = getAppliedConfigRevision()

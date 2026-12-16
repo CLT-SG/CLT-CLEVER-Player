@@ -311,6 +311,14 @@ function createWindows() {
     })
     registration.announce().catch(() => {})
     registration.startHeartbeatLoop()
+    try {
+      const { getStoredDeviceToken } = require('./src/main/device-id')
+      if (getStoredDeviceToken()) {
+        require('./src/main/command-loop').startCommandLoop()
+      }
+    } catch (error) {
+      getLoggers().errorLog.warn('Command loop not started', error)
+    }
   } catch (error) {
     getLoggers().errorLog.warn('Player registration loop not started', error)
   }
@@ -411,6 +419,9 @@ app.whenReady().then(async () => {
       await bootstrapWithConfig()
     } else {
       await bootstrapFirstRun()
+      const snapshot = configService.initialize({ appDir })
+      applyRuntimeSettings(snapshot)
+      await bootstrapWithConfig()
     }
   } catch (error) {
     errorLog.error('Startup failed, opening configure page', error)

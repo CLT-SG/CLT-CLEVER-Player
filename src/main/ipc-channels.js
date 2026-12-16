@@ -20,7 +20,8 @@ const SEND_CHANNELS = Object.freeze([
   'window-focus',
   'window-open-devtools',
   'updater-install',
-  'updater-check'
+  'updater-check',
+  'setup-finished'
 ])
 
 const INVOKE_CHANNELS = Object.freeze([
@@ -40,7 +41,10 @@ const INVOKE_CHANNELS = Object.freeze([
   'audio-set-output-device',
   'audio-set-app-volume',
   'audio-set-app-mute',
-  'audio-refresh'
+  'audio-refresh',
+  'setup-get-state',
+  'setup-save-hostname',
+  'setup-start-pairing'
 ])
 
 const RECEIVE_CHANNELS = Object.freeze([
