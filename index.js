@@ -13,7 +13,7 @@ const { setupUpdater } = require('./src/main/updater')
 const { registerIpcHandlers } = require('./src/main/ipc')
 const { isReachable } = require('./src/main/reachable')
 const configService = require('./src/main/config-service')
-const { resolveWindowChrome } = require('./src/main/window-bounds')
+const { resolveWindowChrome, applyWindowMode, getLegacyWorkAreaBounds } = require('./src/main/window-bounds')
 const {
   hideConsoleChrome,
   stackConsoleAboveLogin,
@@ -87,6 +87,7 @@ function getWindowOptions(show) {
   const values = configService.getValues()
   const allowDevTools = Boolean(values.ENABLE_DEVTOOLS || values.DEV_MODE)
   const chrome = resolveWindowChrome(values)
+  const bounds = getLegacyWorkAreaBounds(screen.getPrimaryDisplay())
   return {
     backgroundColor: '#302d2d',
     fullscreenable: chrome.fullscreenable,
@@ -96,7 +97,10 @@ function getWindowOptions(show) {
     closable: false,
     frame: false,
     zoomFactor: 1,
-    center: true,
+    x: 0,
+    y: 0,
+    width: bounds.width || 1280,
+    height: bounds.height || 720,
     show,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -166,6 +170,7 @@ function createWindows() {
   })
 
   const values = configService.getValues()
+  applyWindowMode(mainWin, values, screen.getPrimaryDisplay())
   if (values.ALWAYS_ON_TOP !== false) {
     // 'screen-saver' level keeps the window above the OS taskbar on Windows/Linux.
     mainWin.setAlwaysOnTop(true, 'screen-saver')
@@ -296,10 +301,8 @@ function createWindows() {
           stackLoginAboveConsole(mainWin, serverWin)
         }
       } else if (mainWin && !mainWin.isDestroyed() && screen) {
-        const { applyWindowMode, isVideoWallCtrl } = require('./src/main/window-bounds')
-        if (!isVideoWallCtrl(settings)) {
-          applyWindowMode(mainWin, settings, screen.getPrimaryDisplay())
-        }
+        const { applyWindowMode } = require('./src/main/window-bounds')
+        applyWindowMode(mainWin, settings, screen.getPrimaryDisplay())
       }
 
       // Confirm runtime role matches desired before the heartbeat acknowledges.

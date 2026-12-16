@@ -160,8 +160,12 @@ function stopStatusPoll() {
   }
 }
 
+function isRegisteredDevice() {
+  return Boolean(getStoredDeviceToken())
+}
+
 function needsSetupScreen() {
-  if (getStoredDeviceToken()) return false
+  if (isRegisteredDevice()) return false
   return true
 }
 
@@ -172,6 +176,7 @@ module.exports = {
   pollPairingStatus,
   publicPairingState,
   needsSetupScreen,
+  isRegisteredDevice,
   hostnameIsValid,
   stopStatusPoll
 }

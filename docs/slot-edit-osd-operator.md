@@ -5,7 +5,7 @@ CLEVER-Player hosts the Electron shell for Console and Video Wall. Interactive s
 ## Player responsibilities
 
 - Open the correct preview URL for `CTRL_TYPE` (`console` | `videowall`).
-- Preserve exact Video Wall window bounds from the template resolution.
+- Fit the Video Wall window to the monitor work area so playback fills the screen.
 - Forward device registration/heartbeat; do not fork Assign Source or Screencast registries.
 
 ## Console OSD shortcut

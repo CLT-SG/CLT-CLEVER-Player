@@ -47,6 +47,28 @@ test('legacy uuid is preserved while a permanent id is assigned', () => {
   fs.rmSync(tmp, { recursive: true, force: true })
 })
 
+test('a stored device token ends setup and counts as registered', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clever-player-token-'))
+  const paths = require('../src/main/paths')
+  const original = paths.getAppDir
+  paths.getAppDir = () => tmp
+  delete require.cache[require.resolve('../src/main/device-id')]
+  delete require.cache[require.resolve('../src/main/pairing')]
+  const deviceId = require('../src/main/device-id')
+  const pairing = require('../src/main/pairing')
+
+  deviceId.getOrCreateDeviceId()
+  assert.equal(pairing.needsSetupScreen(), true)
+  assert.equal(pairing.isRegisteredDevice(), false)
+
+  deviceId.storeCredentials({ deviceToken: 'token-for-test' })
+  assert.equal(pairing.isRegisteredDevice(), true)
+  assert.equal(pairing.needsSetupScreen(), false)
+
+  paths.getAppDir = original
+  fs.rmSync(tmp, { recursive: true, force: true })
+})
+
 test('hostname validation and command path mapping', () => {
   const pairing = require('../src/main/pairing')
   const commands = require('../src/main/command-loop')

@@ -20,7 +20,7 @@ const {
   describeUpdate,
   shouldFallbackToReload
 } = require('./src/main/slot-sync')
-const { applyWindowMode, isVideoWallCtrl } = require('./src/main/window-bounds')
+const { applyWindowMode } = require('./src/main/window-bounds')
 const {
   tryParseLayoutResolution,
   sameLayoutResolution,
@@ -95,9 +95,6 @@ function refitMainWindow() {
     return
   }
   const settings = getSettings()
-  if (isVideoWallCtrl(settings)) {
-    return
-  }
   applyWindowMode(mainWindow, settings, screen.getPrimaryDisplay())
 }
 

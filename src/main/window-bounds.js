@@ -50,10 +50,9 @@ function isVideoWallCtrl(valuesOrType) {
   return Boolean(valuesOrType && (valuesOrType.CTRL_TYPE === 'videowall' || valuesOrType.ctrltype === 'videowall'))
 }
 
-function resolveRendererWindowBounds(requested, displayOrWorkArea, ctrltype) {
-  if (isVideoWallCtrl(ctrltype)) {
-    return sanitizeWindowBounds(requested, getLegacyWorkAreaBounds(displayOrWorkArea))
-  }
+function resolveRendererWindowBounds(requested, displayOrWorkArea, _ctrltype) {
+  // Both Console and Video Wall stay inside the visible desktop. A template
+  // larger than this monitor must not push the window off the screen.
   return clampBoundsToWorkArea(requested, displayOrWorkArea)
 }
 
@@ -102,11 +101,14 @@ function applyWindowMode(win, values, display) {
   const chrome = resolveWindowChrome(values)
   const bounds = getLegacyWorkAreaBounds(display)
 
-  // Video Wall size is owned by the renderer (template resolution). Kiosk and
-  // Electron fullscreen would force the monitor size instead of that layout.
+  // Video Wall fills the work area. Kiosk and Electron fullscreen can extend
+  // past the visible desktop on scaled displays, so those modes stay off.
   if (isVideoWallCtrl(values)) {
     clearExclusiveDisplayMode(win)
-    return null
+    if (typeof win.setBounds === 'function') {
+      win.setBounds(bounds)
+    }
+    return bounds
   }
 
   try {

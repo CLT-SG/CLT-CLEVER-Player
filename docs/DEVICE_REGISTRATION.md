@@ -6,6 +6,7 @@
 - Existing UUID files are kept as `legacyDeviceId` so CLEVER-Service can migrate the registered row.
 - The Device ID does not change when the hostname, IP address, or network interface changes.
 - Operators set the hostname and start pairing from the setup screen. CLEVER-Service activates the device with the six-digit OTP shown on the player.
+- After a device token is stored, startup skips the legacy “activation key is required” page. That page remains only for devices that are not registered and do not already have a matching serial key. Setup, activation, and playback windows fit the display work area.
 - After registration, the player polls `POST /api/player/commands` so Service can manage the wall without a fixed local IP.
 
 ## Flow

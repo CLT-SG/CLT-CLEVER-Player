@@ -161,6 +161,7 @@ class CreateConfig {
       if (pairing.needsSetupScreen()) {
         hideConsoleChrome(serverWin)
         await mainWin.loadURL(getLocalFileUrl('src/setup.html'))
+        applyWindowMode(mainWin, values, screen.getPrimaryDisplay())
         if (!mainWin.isVisible()) mainWin.show()
         mainWin.focus()
         return
@@ -169,7 +170,16 @@ class CreateConfig {
       errorLog.warn('Setup screen check failed', error)
     }
 
-    if (config.serialkey === hash) {
+    let registered = false
+    try {
+      registered = require('./src/main/pairing').isRegisteredDevice()
+    } catch (error) {
+      errorLog.warn('Registration status check failed', error)
+    }
+
+    // OTP pairing stores a device token. That replaces the legacy MAC serial
+    // gate for devices registered through Video Wall activation.
+    if (config.serialkey === hash || registered) {
       if (status) {
         playerLog.info('Device connection status online')
         if (isVideoWallCtrl(config.ctrltype) || isVideoWallCtrl(values)) {
@@ -228,6 +238,7 @@ class CreateConfig {
     } else {
       hideConsoleChrome(serverWin)
       await mainWin.loadURL(getLocalFileUrl('src/activate.html'))
+      applyWindowMode(mainWin, values, screen.getPrimaryDisplay())
       if (!mainWin.isVisible()) {
         mainWin.show()
       }
