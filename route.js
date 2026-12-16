@@ -21,6 +21,7 @@ const {
   shouldFallbackToReload
 } = require('./src/main/slot-sync')
 const { applyWindowMode } = require('./src/main/window-bounds')
+const { commandTargetsPlayer } = require('./src/main/command-target')
 const {
   tryParseLayoutResolution,
   sameLayoutResolution,
@@ -208,6 +209,47 @@ function createApp() {
     origin: true
   }))
 
+  const identityPaths = new Set([
+    '/api/push',
+    '/api/pushFromConsole',
+    '/api/sync',
+    '/api/slot_update',
+    '/api/playlist_update',
+    '/api/content_update',
+    '/api/mute_update',
+    '/api/overlay_update'
+  ])
+
+  api.use((req, res, next) => {
+    if (req.method === 'POST' && identityPaths.has(req.path)) {
+      const config = loadConfig() || {}
+      let deviceId = ''
+      try {
+        deviceId = require('./src/main/device-id').getOrCreateDeviceId()
+      } catch {
+        deviceId = ''
+      }
+      const local = {
+        deviceId,
+        videowallId: config.videowall_id || config.videowallId || ''
+      }
+      if (!commandTargetsPlayer(req.body, local)) {
+        const { errorLog } = getLoggers()
+        errorLog.warn('Rejected player command for a different device', {
+          deviceId: local.deviceId,
+          videowallId: local.videowallId,
+          requestedDeviceId: req.body && (req.body.device_id || req.body.deviceId),
+          requestedWallId: req.body && (req.body.videowall_id || req.body.videowallId)
+        })
+        return res.status(409).json({
+          ok: false,
+          message: 'Command is for a different device'
+        })
+      }
+    }
+    next()
+  })
+
   api.use((req, res, next) => {
     const commandId = req.get('X-Clever-Command-Id') || (req.body && req.body.commandId)
     if (!commandId || req.method === 'GET') {
@@ -347,16 +389,27 @@ function createApp() {
         if (isIncremental(incoming)) {
           await applyRuntimeUpdate(incoming)
         } else {
-          await mainWindow.loadURL(previewUrl(config, config.tempid, true))
-          refitMainWindow()
-          playerLog.info('[INFO] Layout reload from Console push')
+          // Answer before the preview reload. The reload calls back into
+          // CLEVER-Service, and holding this response can stall that request.
+          res.status(200).end('Push to console ok')
+          try {
+            await mainWindow.loadURL(previewUrl(config, config.tempid, true))
+            refitMainWindow()
+            playerLog.info('[INFO] Layout reload from Console push')
+            log.info('PUSH CONSOLE : Pushed from console preset updated successfully.')
+          } catch (reloadError) {
+            errorLog.error('Console layout reload failed after push was accepted', reloadError)
+          }
+          return
         }
       }
       log.info('PUSH CONSOLE : Pushed from console preset updated successfully.')
       return res.status(200).end('Push to console ok')
     } catch (error) {
       errorLog.error('Error:', error)
-      res.status(500).send('Internal Server Error')
+      if (!res.headersSent) {
+        res.status(500).send('Internal Server Error')
+      }
     }
   })
 
@@ -396,10 +449,18 @@ function createApp() {
           await applyRuntimeUpdate(payload)
         } else {
           await clearPreviewPlaybackStorage()
-          await mainWindow.loadURL(previewUrl(refreshed, safeId, false))
-          refitMainWindow()
-          playerLog.info('Playlist changed', safeId)
-          playerLog.info('[INFO] Layout reload')
+          // Answer before the preview reload so CLEVER-Service can serve that page.
+          res.status(200).end('Push to console ok')
+          try {
+            await mainWindow.loadURL(previewUrl(refreshed, safeId, false))
+            refitMainWindow()
+            playerLog.info('Playlist changed', safeId)
+            playerLog.info('[INFO] Layout reload')
+            log.info('PUSH CONSOLE : Template id updated successfully.')
+          } catch (reloadError) {
+            errorLog.error('Template reload failed after push was accepted', reloadError)
+          }
+          return
         }
       }
       if (config.ctrltype === 'console') {
@@ -409,7 +470,9 @@ function createApp() {
       return res.status(200).end('Push to console ok')
     } catch (error) {
       errorLog.error('Error:', error)
-      res.status(500).send('Internal Server Error')
+      if (!res.headersSent) {
+        res.status(500).send('Internal Server Error')
+      }
     }
   })
 
