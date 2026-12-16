@@ -16,7 +16,7 @@
 2. Confirm the Device ID, player hostname, LAN MAC, local IP, and network status.
 3. Enter the CLEVER Server host. Use the internet name, for example `clever.closed-loop.biz`, or the local address, for example `192.168.1.44`.
 4. Save the CLEVER Server host, then choose **Start pairing**.
-5. The player shows a six-digit OTP. The code expires after five minutes. After the OTP appears, the left side shows the CLEVER Server Scan Players screenshot and places the current six-digit OTP in the Register device field.
+5. The player shows a six-digit OTP. The code expires after five minutes. After the OTP appears, the left side shows the CLEVER Server Scan dialog screenshot. The sample uses display name Lobby Display and shows XXXXXX in the Six-digit OTP field. The live OTP stays on the right.
 6. In CLEVER Server, open **Video Wall & Console**, choose **Scan Players**, and activate this Device ID with the OTP shown on the player.
 7. Leave the player open until it reports that the device is registered. It then opens the assigned Video Wall or Console view.
 

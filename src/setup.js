@@ -37,11 +37,11 @@ function fitSetup() {
   document.body.classList.toggle('otp-shown', pairingGuideEl && !pairingGuideEl.hidden)
 }
 
-function showPairingGuide(visible, otp) {
+function showPairingGuide(visible) {
   if (!pairingGuideEl || !pairingIntroEl) return
   pairingGuideEl.hidden = !visible
   pairingIntroEl.hidden = visible
-  if (pairingShotOtpEl) pairingShotOtpEl.textContent = visible ? String(otp) : '------'
+  if (pairingShotOtpEl) pairingShotOtpEl.textContent = 'XXXXXX'
   if (visualCaptionEl) {
     visualCaptionEl.textContent = visible
       ? 'In CLEVER Server, open Scan Players, choose Activate, and enter this six-digit OTP.'
@@ -127,7 +127,7 @@ function renderPairing(pairing) {
     return
   }
   otpEl.textContent = pairing.otp || '------'
-  showPairingGuide(/^\d{6}$/.test(String(pairing.otp || '')), pairing.otp)
+  showPairingGuide(/^\d{6}$/.test(String(pairing.otp || '')))
   statusEl.textContent = pairing.message || pairing.status
   expiresAt = pairing.expiresAt ? Date.parse(pairing.expiresAt) : null
   renewBtn.hidden = pairing.status !== 'expired' && pairing.status !== 'error' && pairing.status !== 'locked'
