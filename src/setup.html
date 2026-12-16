@@ -23,17 +23,18 @@
 <body>
   <main>
     <h1>Video Wall setup</h1>
-    <p>Confirm the hostname, then start pairing. The Device ID stays the same if the hostname or network changes.</p>
+    <p>Enter the CLEVER-Service host, then start pairing. Use the internet name or the local address. The Device ID stays the same if that host or the network changes.</p>
     <dl class="meta">
       <dt>Device ID</dt><dd id="deviceId">-</dd>
+      <dt>Player hostname</dt><dd id="playerHostname">-</dd>
       <dt>LAN MAC</dt><dd id="mac">-</dd>
       <dt>Local IP</dt><dd id="ip">-</dd>
       <dt>Network</dt><dd id="network">-</dd>
     </dl>
-    <label for="hostname">Hostname</label>
-    <input id="hostname" maxlength="63" autocomplete="off">
+    <label for="serviceHost">CLEVER-Service host</label>
+    <input id="serviceHost" maxlength="253" autocomplete="off" placeholder="clever.closed-loop.biz or 192.168.1.44">
     <p>
-      <button id="save" type="button">Confirm hostname</button>
+      <button id="save" type="button">Save service host</button>
       <button id="pair" type="button" disabled>Start Pairing</button>
     </p>
     <section id="pairing" hidden>

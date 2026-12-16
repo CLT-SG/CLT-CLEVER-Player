@@ -367,7 +367,14 @@ function registerIpcHandlers({ getWindows, reloadPlayer }) {
     if (!validateSender(event, 'setup-save-hostname')) {
       throw new Error('Blocked')
     }
-    return require('./pairing').saveHostname(hostname)
+    return require('./pairing').saveServiceHost(hostname)
+  })
+
+  ipcMain.handle('setup-save-service-host', (event, serviceHost) => {
+    if (!validateSender(event, 'setup-save-service-host')) {
+      throw new Error('Blocked')
+    }
+    return require('./pairing').saveServiceHost(serviceHost)
   })
 
   ipcMain.handle('setup-start-pairing', async (event) => {

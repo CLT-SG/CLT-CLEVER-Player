@@ -4,7 +4,8 @@ const deviceIdEl = document.getElementById('deviceId')
 const macEl = document.getElementById('mac')
 const ipEl = document.getElementById('ip')
 const networkEl = document.getElementById('network')
-const hostnameEl = document.getElementById('hostname')
+const playerHostnameEl = document.getElementById('playerHostname')
+const serviceHostEl = document.getElementById('serviceHost')
 const saveBtn = document.getElementById('save')
 const pairBtn = document.getElementById('pair')
 const pairingEl = document.getElementById('pairing')
@@ -24,12 +25,13 @@ function setMessage(text) {
 async function refresh() {
   const state = await window.ipcRenderer.invoke('setup-get-state')
   deviceIdEl.textContent = state.deviceId || '-'
+  playerHostnameEl.textContent = state.hostname || '-'
   macEl.textContent = state.macAddress || 'Unavailable'
   ipEl.textContent = state.ip || '-'
   const online = (state.networkInterfaces || []).some((iface) => !iface.internal && iface.family === 'IPv4')
   networkEl.textContent = online ? 'Connected' : 'No LAN address detected'
-  if (!hostnameEl.value) hostnameEl.value = state.hostname || ''
-  pairBtn.disabled = !state.hostname
+  if (!serviceHostEl.value) serviceHostEl.value = state.serviceHost || ''
+  pairBtn.disabled = !state.serviceHost
   renderPairing(state.pairing || {})
   if (state.registered) {
     window.ipcRenderer.send('setup-finished')
@@ -62,11 +64,12 @@ function tickCountdown() {
 
 saveBtn.addEventListener('click', async () => {
   try {
-    await window.ipcRenderer.invoke('setup-save-hostname', hostnameEl.value)
-    pairBtn.disabled = false
-    setMessage('Hostname saved. Device ID is unchanged.')
+    const state = await window.ipcRenderer.invoke('setup-save-service-host', serviceHostEl.value)
+    serviceHostEl.value = state.serviceHost || serviceHostEl.value
+    pairBtn.disabled = !state.serviceHost
+    setMessage('CLEVER-Service host saved. Device ID is unchanged.')
   } catch (err) {
-    setMessage(err && err.message ? err.message : 'Could not save hostname')
+    setMessage(err && err.message ? err.message : 'Could not save the CLEVER-Service host')
   }
 })
 

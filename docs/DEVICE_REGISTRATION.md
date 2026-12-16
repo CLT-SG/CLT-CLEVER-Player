@@ -5,7 +5,8 @@
 - Permanent 16-digit `deviceId` in `~/clever-console/device-id.json`, stored as a string.
 - Existing UUID files are kept as `legacyDeviceId` so CLEVER-Service can migrate the registered row.
 - The Device ID does not change when the hostname, IP address, or network interface changes.
-- Operators set the hostname and start pairing from the setup screen. CLEVER-Service activates the device with the six-digit OTP shown on the player.
+- The setup host field is the CLEVER-Service address. Use the internet name, such as `clever.closed-loop.biz`, or the local address, such as `192.168.1.44`. The player hostname is shown separately and is not the Service address.
+- After the Service host is saved, the operator starts pairing. CLEVER-Service activates the device with the six-digit OTP shown on the player.
 - After a device token is stored, startup skips the legacy “activation key is required” page. That page remains only for devices that are not registered and do not already have a matching serial key. Setup, activation, and playback windows fit the display work area.
 - After registration, the player polls `POST /api/player/commands` so Service can manage the wall without a fixed local IP.
 

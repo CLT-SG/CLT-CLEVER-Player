@@ -3,7 +3,6 @@
 const {
   getOrCreateDeviceId,
   getConfiguredHostname,
-  setConfiguredHostname,
   markSetupComplete,
   isSetupComplete,
   storeCredentials,
@@ -12,6 +11,8 @@ const {
 const { buildDeviceInfo, primaryLanMac, collectNetworkInterfaces, primaryLanIp } = require('./device-info')
 const { postJson } = require('./registration')
 const { getLoggers } = require('./logger')
+const { isValidHost } = require('./config-template')
+const configService = require('./config-service')
 
 let pairingState = {
   status: 'idle',
@@ -26,11 +27,58 @@ function hostnameIsValid(hostname) {
   return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(String(hostname || '').trim())
 }
 
+function parseServiceTarget(value) {
+  const text = String(value || '').trim()
+  if (!text || text.length > 253) {
+    return null
+  }
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const url = new URL(text)
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        return null
+      }
+      if (!isValidHost(url.hostname)) {
+        return null
+      }
+      const port = url.port
+        ? Number(url.port)
+        : (url.protocol === 'https:' ? 443 : 80)
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        return null
+      }
+      return { host: url.hostname, port }
+    } catch {
+      return null
+    }
+  }
+  const hostPort = text.match(/^([^:]+):(\d{1,5})$/)
+  if (hostPort) {
+    const port = Number(hostPort[2])
+    if (!isValidHost(hostPort[1]) || port < 1 || port > 65535) {
+      return null
+    }
+    return { host: hostPort[1], port }
+  }
+  if (!isValidHost(text)) {
+    return null
+  }
+  return { host: text, port: null }
+}
+
+function currentServiceHost() {
+  const values = configService.getValues() || {}
+  return values.HOST || '127.0.0.1'
+}
+
 function getSetupState() {
   const info = buildDeviceInfo()
+  const values = configService.getValues() || {}
   return {
     deviceId: info.deviceId,
-    hostname: getConfiguredHostname() || info.hostname,
+    hostname: info.hostname,
+    serviceHost: currentServiceHost(),
+    controllerPort: Number(values.CONTROLLER_PORT) || 80,
     macAddress: primaryLanMac(),
     ip: primaryLanIp(),
     networkInterfaces: collectNetworkInterfaces(),
@@ -47,27 +95,42 @@ function publicPairingState() {
     expiresAt: pairingState.expiresAt,
     otp: pairingState.otp,
     message: pairingState.message,
-    hostname: getConfiguredHostname(),
+    hostname: getConfiguredHostname() || buildDeviceInfo().hostname,
+    serviceHost: currentServiceHost(),
     deviceId: getOrCreateDeviceId()
   }
 }
 
-function saveHostname(hostname) {
-  const value = String(hostname || '').trim()
-  if (!hostnameIsValid(value)) {
-    throw new Error('Hostname must be 1-63 letters, digits, or hyphens')
+function saveServiceHost(value) {
+  const target = parseServiceTarget(value)
+  if (!target) {
+    throw new Error('Enter the CLEVER-Service hostname or IP address')
   }
-  setConfiguredHostname(value)
+  const partial = { HOST: target.host }
+  if (target.port) {
+    partial.CONTROLLER_PORT = target.port
+  }
+  configService.updateValues(partial)
+  markSetupComplete()
+  try {
+    require('./registration').announce().catch(() => {})
+  } catch {
+    // announce is retried by the registration loop
+  }
   return getSetupState()
+}
+
+function saveHostname(hostname) {
+  return saveServiceHost(hostname)
 }
 
 async function startPairing() {
   const { playerLog, errorLog } = getLoggers()
-  const hostname = getConfiguredHostname()
-  if (!hostnameIsValid(hostname)) {
-    throw new Error('Set a hostname before starting pairing')
+  if (!parseServiceTarget(currentServiceHost())) {
+    throw new Error('Set the CLEVER-Service host before starting pairing')
   }
   const info = buildDeviceInfo()
+  const hostname = getConfiguredHostname() || info.hostname
   try {
     const result = await postJson('/api/player/pairing/start', Object.assign({}, info, {
       hostname
@@ -172,6 +235,8 @@ function needsSetupScreen() {
 module.exports = {
   getSetupState,
   saveHostname,
+  saveServiceHost,
+  parseServiceTarget,
   startPairing,
   pollPairingStatus,
   publicPairingState,

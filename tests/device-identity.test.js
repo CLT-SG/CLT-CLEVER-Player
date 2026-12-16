@@ -69,12 +69,54 @@ test('a stored device token ends setup and counts as registered', () => {
   fs.rmSync(tmp, { recursive: true, force: true })
 })
 
-test('hostname validation and command path mapping', () => {
+test('setup host targets CLEVER-Service on the internet or the local network', () => {
   const pairing = require('../src/main/pairing')
   const commands = require('../src/main/command-loop')
-  assert.equal(pairing.hostnameIsValid('Lobby-Wall'), true)
-  assert.equal(pairing.hostnameIsValid('bad host'), false)
+  assert.deepEqual(pairing.parseServiceTarget('clever.closed-loop.biz'), {
+    host: 'clever.closed-loop.biz',
+    port: null
+  })
+  assert.deepEqual(pairing.parseServiceTarget('192.168.1.44'), {
+    host: '192.168.1.44',
+    port: null
+  })
+  assert.deepEqual(pairing.parseServiceTarget('https://clever.closed-loop.biz'), {
+    host: 'clever.closed-loop.biz',
+    port: 443
+  })
+  assert.deepEqual(pairing.parseServiceTarget('192.168.1.44:8000'), {
+    host: '192.168.1.44',
+    port: 8000
+  })
+  assert.equal(pairing.parseServiceTarget('bad host'), null)
+  assert.equal(pairing.parseServiceTarget(''), null)
   assert.equal(commands.localPath('push'), '/api/push')
   assert.equal(commands.localPath('mute_update'), '/api/mute_update')
   assert.equal(commands.localPath('slot_update'), '/api/sync')
+})
+
+test('saving the setup host writes the CLEVER-Service address', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clever-player-host-'))
+  const paths = require('../src/main/paths')
+  const original = paths.getAppDir
+  paths.getAppDir = () => tmp
+  const configService = require('../src/main/config-service')
+  configService.resetForTests()
+  configService.createDefault('127.0.0.1', tmp)
+  delete require.cache[require.resolve('../src/main/pairing')]
+  const pairing = require('../src/main/pairing')
+
+  const internet = pairing.saveServiceHost('clever.closed-loop.biz')
+  assert.equal(internet.serviceHost, 'clever.closed-loop.biz')
+  assert.equal(configService.getValues().HOST, 'clever.closed-loop.biz')
+
+  const local = pairing.saveServiceHost('192.168.1.44')
+  assert.equal(local.serviceHost, '192.168.1.44')
+  assert.equal(configService.getValues().HOST, '192.168.1.44')
+
+  assert.throws(() => pairing.saveServiceHost('Lobby Wall'), /CLEVER-Service/)
+
+  paths.getAppDir = original
+  configService.resetForTests()
+  fs.rmSync(tmp, { recursive: true, force: true })
 })

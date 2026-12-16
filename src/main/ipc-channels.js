@@ -44,6 +44,7 @@ const INVOKE_CHANNELS = Object.freeze([
   'audio-refresh',
   'setup-get-state',
   'setup-save-hostname',
+  'setup-save-service-host',
   'setup-start-pairing'
 ])
 
