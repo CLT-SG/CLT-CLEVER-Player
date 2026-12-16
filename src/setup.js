@@ -18,6 +18,10 @@ const guideEl = document.getElementById('guide')
 const helpEl = document.getElementById('help')
 const helpSummaryEl = document.getElementById('helpSummary')
 const helpStepsEl = document.getElementById('helpSteps')
+const pairingIntroEl = document.getElementById('pairingIntro')
+const pairingGuideEl = document.getElementById('pairingGuide')
+const pairingShotOtpEl = document.getElementById('pairingShotOtp')
+const visualCaptionEl = document.getElementById('visualCaption')
 
 let expiresAt = null
 let timer = null
@@ -30,6 +34,20 @@ function setMessage(text) {
 function fitSetup() {
   document.body.classList.toggle('pairing-open', !pairingEl.hidden)
   document.body.classList.toggle('help-open', !helpEl.hidden)
+  document.body.classList.toggle('otp-shown', pairingGuideEl && !pairingGuideEl.hidden)
+}
+
+function showPairingGuide(visible, otp) {
+  if (!pairingGuideEl || !pairingIntroEl) return
+  pairingGuideEl.hidden = !visible
+  pairingIntroEl.hidden = visible
+  if (pairingShotOtpEl) pairingShotOtpEl.textContent = visible ? String(otp) : '------'
+  if (visualCaptionEl) {
+    visualCaptionEl.textContent = visible
+      ? 'In CLEVER Server, open Scan Players, choose Activate, and enter this six-digit OTP.'
+      : 'Video wall pairing. Enter the server host, then activate this Device ID with the OTP shown on this player.'
+  }
+  fitSetup()
 }
 
 function showHelp(summary, steps) {
@@ -104,10 +122,12 @@ function renderPairing(pairing) {
     statusEl.textContent = 'The OTP appears here after Start pairing.'
     countdownEl.textContent = ''
     renewBtn.hidden = true
+    showPairingGuide(false)
     fitSetup()
     return
   }
   otpEl.textContent = pairing.otp || '------'
+  showPairingGuide(/^\d{6}$/.test(String(pairing.otp || '')), pairing.otp)
   statusEl.textContent = pairing.message || pairing.status
   expiresAt = pairing.expiresAt ? Date.parse(pairing.expiresAt) : null
   renewBtn.hidden = pairing.status !== 'expired' && pairing.status !== 'error' && pairing.status !== 'locked'
