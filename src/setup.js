@@ -27,12 +27,18 @@ function setMessage(text) {
   messageEl.textContent = text || ''
 }
 
+function fitSetup() {
+  document.body.classList.toggle('pairing-open', !pairingEl.hidden)
+  document.body.classList.toggle('help-open', !helpEl.hidden)
+}
+
 function showHelp(summary, steps) {
   const items = Array.isArray(steps) ? steps.filter(Boolean) : []
   if (!summary && items.length === 0) {
     helpEl.hidden = true
     helpSummaryEl.textContent = ''
     helpStepsEl.innerHTML = ''
+    fitSetup()
     return
   }
   helpEl.hidden = false
@@ -46,6 +52,7 @@ function showHelp(summary, steps) {
     item.textContent = step
     helpStepsEl.appendChild(item)
   })
+  fitSetup()
 }
 
 function helpFor(error) {
@@ -54,7 +61,7 @@ function helpFor(error) {
   }
   return {
     summary: (error && error.message) || 'Setup failed.',
-    steps: ['Check the CLEVER-Service host, then try again.']
+    steps: ['Check the CLEVER Server host, then try again.']
   }
 }
 
@@ -91,12 +98,14 @@ async function refresh() {
 }
 
 function renderPairing(pairing) {
-  if (!pairing || pairing.status === 'idle') return
-  if (pairingEl.hidden) {
-    pairingEl.hidden = false
-    pairingEl.style.animation = 'none'
-    void pairingEl.offsetWidth
-    pairingEl.style.animation = ''
+  pairingEl.hidden = false
+  if (!pairing || pairing.status === 'idle') {
+    otpEl.textContent = '------'
+    statusEl.textContent = 'The OTP appears here after Start pairing.'
+    countdownEl.textContent = ''
+    renewBtn.hidden = true
+    fitSetup()
+    return
   }
   otpEl.textContent = pairing.otp || '------'
   statusEl.textContent = pairing.message || pairing.status
@@ -111,6 +120,7 @@ function renderPairing(pairing) {
   if (pairing.status === 'registered') {
     window.ipcRenderer.send('setup-finished')
   }
+  fitSetup()
 }
 
 function tickCountdown() {
@@ -133,7 +143,7 @@ saveBtn.addEventListener('click', async () => {
     serviceContext.controllerPort = state.controllerPort || serviceContext.controllerPort
     pairBtn.disabled = !state.serviceHost
     showHelp('', [])
-    setMessage('CLEVER-Service host saved. Device ID is unchanged.')
+    setMessage('CLEVER Server host saved. Device ID is unchanged.')
   } catch (err) {
     const help = helpFor(err)
     setMessage(help.summary)
@@ -160,8 +170,15 @@ async function startPairing() {
 
 pairBtn.addEventListener('click', startPairing)
 renewBtn.addEventListener('click', startPairing)
+serviceHostEl.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    saveBtn.click()
+  }
+})
 
 renderGuide()
+fitSetup()
 
 timer = setInterval(() => {
   tickCountdown()

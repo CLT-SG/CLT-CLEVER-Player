@@ -1,7 +1,7 @@
 # RTSP playback in CLEVER-Player
 
 CLEVER-Player does not decode RTSP itself. Video Wall and Console load the
-CLEVER-Service preview UI, which embeds CLEVER-node’s MediaMTX WebRTC player
+CLEVER Server preview UI, which embeds CLEVER-node’s MediaMTX WebRTC player
 inside Electron `<webview>` slots.
 
 ```
@@ -15,13 +15,13 @@ RTSP camera / KVM-ENC
 ## Automatic recovery (no Alt+F5)
 
 Per-slot recovery is owned by CLEVER-node’s MediaMTX WebRTC reader and
-CLEVER-Service slot components — not by a full CLEVER-Player window reload.
+CLEVER Server slot components — not by a full CLEVER-Player window reload.
 
 | Signal | Action |
 | --- | --- |
 | WHEP/peer/track failure | Dispose session, exponential backoff, new WHEP session |
 | Connected but no inbound video | Stall watchdog recreates the downstream session |
-| Hung MediaMTX remux/source | CLEVER-Service force-replaces that path only |
+| Hung MediaMTX remux/source | CLEVER Server force-replaces that path only |
 | Webview load failure | Slot remounts that webview only |
 
 `Alt+F5` (cache clear + `mainWin.reload()`) remains an operator escape hatch for
@@ -44,12 +44,12 @@ relaunch only — it does not implement RTSP health checks.
 
 1. MediaMTX reachable on the controller LAN (`:8554` RTSP, `:8889` WebRTC, `:9997` API).
 2. CLEVER-node listening on `:9100`.
-3. After upgrading CLEVER-Service, run:
+3. After upgrading CLEVER Server, run:
    - `php artisan cameras:syncmediamtx`
    - `php artisan screencast:syncmediamtx`
 4. Optional recovery knobs (Service):
    - `CLEVER_STREAM_STALE_SOURCE_RECOVER_AFTER` (default 45)
    - `CLEVER_STREAM_STALE_SOURCE_RECOVER_COOLDOWN` (default 120)
 
-See CLEVER-Service `docs/rtsp-streaming.md` for ingest modes, lifecycle, and
+See CLEVER Server `docs/rtsp-streaming.md` for ingest modes, lifecycle, and
 recovery RCA.

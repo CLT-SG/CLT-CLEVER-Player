@@ -69,7 +69,7 @@ test('a stored device token ends setup and counts as registered', () => {
   fs.rmSync(tmp, { recursive: true, force: true })
 })
 
-test('setup host targets CLEVER-Service on the internet or the local network', () => {
+test('setup host targets CLEVER Server on the internet or the local network', () => {
   const pairing = require('../src/main/pairing')
   const commands = require('../src/main/command-loop')
   assert.deepEqual(pairing.parseServiceTarget('clever.closed-loop.biz'), {
@@ -95,7 +95,7 @@ test('setup host targets CLEVER-Service on the internet or the local network', (
   assert.equal(commands.localPath('slot_update'), '/api/sync')
 })
 
-test('saving the setup host writes the CLEVER-Service address', () => {
+test('saving the setup host writes the CLEVER Server address', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clever-player-host-'))
   const paths = require('../src/main/paths')
   const original = paths.getAppDir
@@ -114,7 +114,7 @@ test('saving the setup host writes the CLEVER-Service address', () => {
   assert.equal(local.serviceHost, '192.168.1.44')
   assert.equal(configService.getValues().HOST, '192.168.1.44')
 
-  assert.throws(() => pairing.saveServiceHost('Lobby Wall'), /CLEVER-Service/)
+  assert.throws(() => pairing.saveServiceHost('Lobby Wall'), /CLEVER Server/)
 
   paths.getAppDir = original
   configService.resetForTests()

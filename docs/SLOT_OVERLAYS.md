@@ -1,12 +1,12 @@
 # Slot overlay display (Video Wall & Console)
 
-CLEVER-Player hosts the CLEVER-Service preview UI. Overlay chrome is rendered
+CLEVER-Player hosts the CLEVER Server preview UI. Overlay chrome is rendered
 in that preview (and inside CLEVER-node for noVNC), not by a separate Player
 renderer.
 
 ## Settings ownership
 
-- **Video Wall** — template columns on CLEVER-Service (`show_content_name`,
+- **Video Wall** — template columns on CLEVER Server (`show_content_name`,
   `show_mute_icon`, `show_screencast_settings`). Edited under `/templates` via
   the **Slot Overlay** button beside Mute BG Full. Defaults: content name off;
   mute icon and noVNC side panel on (backward compatible).
@@ -28,6 +28,6 @@ renderer.
 
 ## Related
 
-- CLEVER-Service `resources/js/utils/slotOverlaySettings.js`
+- CLEVER Server `resources/js/utils/slotOverlaySettings.js`
 - CLEVER-node `novnc/app/ui.js` (`initShowSettingsFromQuery`)
 - [AUDIO.md](AUDIO.md)

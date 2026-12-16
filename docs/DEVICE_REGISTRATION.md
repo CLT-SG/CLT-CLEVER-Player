@@ -3,24 +3,24 @@
 ## Identity
 
 - Permanent 16-digit `deviceId` in `~/clever-console/device-id.json`, stored as a string.
-- Existing UUID files are kept as `legacyDeviceId` so CLEVER-Service can migrate the registered row.
+- Existing UUID files are kept as `legacyDeviceId` so CLEVER Server can migrate the registered row.
 - The Device ID does not change when the hostname, IP address, or network interface changes.
-- The setup host field is the CLEVER-Service address. Use the internet name, such as `clever.closed-loop.biz`, or the local address, such as `192.168.1.44`. The player hostname is shown separately and is not the Service address.
-- After the Service host is saved, the operator starts pairing. CLEVER-Service activates the device with the six-digit OTP shown on the player.
+- The setup host field is the CLEVER Server address. Use the internet name, such as `clever.closed-loop.biz`, or the local address, such as `192.168.1.44`. The player hostname is shown separately and is not the CLEVER Server address.
+- After the CLEVER Server host is saved, the operator starts pairing. CLEVER Server activates the device with the six-digit OTP shown on the player.
 - After a device token is stored, startup skips the legacy “activation key is required” page. That page remains only for devices that are not registered and do not already have a matching serial key. Setup, activation, and playback windows fit the display work area.
-- After registration, the player polls `POST /api/player/commands` so Service can manage the wall without a fixed local IP.
+- After registration, the player polls `POST /api/player/commands` so CLEVER Server can manage the wall without a fixed local IP.
 
 ## Setup and pairing
 
 1. Start CLEVER-Player. The startup screen plays a short background animation, then setup opens if the device is not registered.
 2. Confirm the Device ID, player hostname, LAN MAC, local IP, and network status.
-3. Enter the CLEVER-Service host. Use the internet name, for example `clever.closed-loop.biz`, or the local address, for example `192.168.1.44`.
-4. Save the Service host, then choose **Start Pairing**.
+3. Enter the CLEVER Server host. Use the internet name, for example `clever.closed-loop.biz`, or the local address, for example `192.168.1.44`.
+4. Save the CLEVER Server host, then choose **Start pairing**.
 5. The player shows a six-digit OTP. The code expires after five minutes.
-6. In CLEVER-Service, open **Video Wall & Console**, choose **Scan Players**, and activate this Device ID with the OTP shown on the player.
+6. In CLEVER Server, open **Video Wall & Console**, choose **Scan Players**, and activate this Device ID with the OTP shown on the player.
 7. Leave the player open until it reports that the device is registered. It then opens the assigned Video Wall or Console view.
 
-The same setup screen is used on Windows and Ubuntu. The player connects outbound to CLEVER-Service, so a player behind NAT does not need an inbound port forward.
+The same setup screen is used on Windows and Ubuntu. The player connects outbound to CLEVER Server, so a player behind NAT does not need an inbound port forward.
 
 ## If setup or pairing fails
 
@@ -28,14 +28,14 @@ The setup screen shows a Troubleshooting panel with the failure and the next che
 
 | Failure | What to check |
 | --- | --- |
-| Host name could not be resolved | Spelling of the Service host, DNS, or use the local IP instead of an unresolved name. |
-| Connection refused | CLEVER-Service is running, the host and controller port are correct, and outbound access is allowed. |
-| Could not reach Service | Network cable or Wi-Fi, firewall, and whether a private LAN address is reachable from this player. |
+| Host name could not be resolved | Spelling of the CLEVER Server host, DNS, or use the local IP instead of an unresolved name. |
+| Connection refused | CLEVER Server is running, the host and controller port are correct, and outbound access is allowed. |
+| Could not reach CLEVER Server | Network cable or Wi-Fi, firewall, and whether a private LAN address is reachable from this player. |
 | Certificate was not accepted | Certificate host name, expiry, and the player clock. |
-| Pairing API not found | The host is CLEVER-Service and that Service version supports Device ID pairing. |
-| OTP expired | Request a new OTP on the player and enter the new code in Service. |
+| Pairing API not found | The host is CLEVER Server and that CLEVER Server version supports Device ID pairing. |
+| OTP expired | Request a new OTP on the player and enter the new code in CLEVER Server. |
 | Pairing locked | Wait for the lock to end, then request a new OTP. Do not retry the old code. |
-| Device revoked | Re-pair from the Service device details, then request a new OTP. |
+| Device revoked | Re-pair from the CLEVER Server device details, then request a new OTP. |
 
 ## Flow
 
@@ -57,7 +57,7 @@ Server assigns `CTRL_TYPE` (`videowall` | `console`). The player never self-prom
 
 ### Runtime role changes
 
-When CLEVER-Service bumps `config_revision` with `desiredConfig.deviceRole`:
+When CLEVER Server bumps `config_revision` with `desiredConfig.deviceRole`:
 
 1. Heartbeat (or `POST :9000/api/config_sync`) receives the pending config.
 2. Player writes `CTRL_TYPE`, reloads windows via `CreateConfig.checkSerial` (no full Electron restart).
@@ -67,13 +67,13 @@ When CLEVER-Service bumps `config_revision` with `desiredConfig.deviceRole`:
 
 ## Source catalogs (Video Wall / Console)
 
-Assignable source lists for the `/templates` drawer and Console/Video Wall previewers are owned by **CLEVER-Service** (`POST /api/sources/assignable`) with a shared server + Vue query cache and revision polling.
+Assignable source lists for the `/templates` drawer and Console/Video Wall previewers are owned by **CLEVER Server** (`POST /api/sources/assignable`) with a shared server + Vue query cache and revision polling.
 
 CLEVER-Player does **not** maintain a separate source-list cache. It loads Service preview URLs and applies incremental slot/config sync. Treat:
 
 | Data | Freshness owner |
 |------|-----------------|
-| Source names / types / groups | CLEVER-Service catalog + revision |
+| Source names / types / groups | CLEVER Server catalog + revision |
 | Slot layout / playlist contents | `config_revision` / slot sync pushes |
 | Live RFB / stream health | Per-slot connect + probe (not catalog cache) |
 

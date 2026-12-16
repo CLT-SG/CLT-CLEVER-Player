@@ -149,7 +149,7 @@ contextBridge.exposeInMainWorld('cleverPlayer', {
   reload: () => send('app-reload'),
   /**
    * Open a trusted OS file dialog for local media playback.
-   * Selected files are never uploaded to CLEVER-Service by this call.
+   * Selected files are never uploaded to CLEVER Server by this call.
    */
   openMediaFile: (options) => invoke('media-open-file', options || {}),
   /**

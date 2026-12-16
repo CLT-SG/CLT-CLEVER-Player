@@ -125,7 +125,7 @@ function applyPairingFailure(error) {
 function saveServiceHost(value) {
   const target = parseServiceTarget(value)
   if (!target) {
-    throw new Error('Enter the CLEVER-Service hostname or IP address')
+    throw new Error('Enter the CLEVER Server hostname or IP address')
   }
   const partial = { HOST: target.host }
   if (target.port) {
@@ -148,7 +148,7 @@ function saveHostname(hostname) {
 async function startPairing() {
   const { playerLog, errorLog } = getLoggers()
   if (!parseServiceTarget(currentServiceHost())) {
-    const help = applyPairingFailure(new Error('Set the CLEVER-Service host before starting pairing'))
+    const help = applyPairingFailure(new Error('Set the CLEVER Server host before starting pairing'))
     const err = new Error(help.summary)
     err.help = help.steps
     throw err
@@ -164,7 +164,7 @@ async function startPairing() {
       sessionId: result.sessionId,
       expiresAt: result.expiresAt,
       otp: result.otp,
-      message: 'Enter this OTP in CLEVER-Service to activate the device',
+      message: 'Enter this OTP in CLEVER Server to activate the device',
       help: []
     }
     markSetupComplete()
@@ -200,8 +200,8 @@ async function pollPairingStatus() {
       pairingState.otp = null
       pairingState.message = claimed ? 'Device registered' : 'Registered. Waiting for credential claim.'
       pairingState.help = claimed ? [] : [
-        'CLEVER-Service accepted the OTP, but this player has not stored the device credentials yet.',
-        'Keep this player open and connected to the saved Service host.',
+        'CLEVER Server accepted the OTP, but this player has not stored the device credentials yet.',
+        'Keep this player open and connected to the saved CLEVER Server host.',
         'If this message stays, start pairing again and activate the new OTP.'
       ]
       stopStatusPoll()

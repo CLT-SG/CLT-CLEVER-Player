@@ -494,12 +494,12 @@ function createApp() {
     })
   })
 
-  // CLEVER-Service NotifyPlayerConfigSyncJob → immediate config pull.
+  // CLEVER Server NotifyPlayerConfigSyncJob → immediate config pull.
   api.post('/api/config_sync', async (req, res) => {
     const { playerLog, errorLog } = getLoggers()
     try {
       const registration = require('./src/main/registration')
-      playerLog.info('Config sync requested by CLEVER-Service', {
+      playerLog.info('Config sync requested by CLEVER Server', {
         revision: req.body && req.body.configRevision,
         deviceRole: req.body && req.body.deviceRole
       })

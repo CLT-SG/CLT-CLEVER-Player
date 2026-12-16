@@ -20,7 +20,7 @@ VNC screen playback is unchanged. When a slot shows a registered ScreencastApp d
 - Two-way audio
 - Mute (local playback)
 
-Speaker starts **on**. System Audio / Microphone / Two-way start **off** unless the Screencast VNC source has **Audio Stream** enabled in CLEVER-Service (`has_audio`), which adds `audio_system=1` to the noVNC URL and auto-subscribes System Audio. Enabling System Audio / Microphone / Two-way opens a WebRTC session to `wss://<device>:<wsPort>/audio`. That socket is not the VNC websockify path (`/screen0`, …).
+Speaker starts **on**. System Audio / Microphone / Two-way start **off** unless the Screencast VNC source has **Audio Stream** enabled in CLEVER Server (`has_audio`), which adds `audio_system=1` to the noVNC URL and auto-subscribes System Audio. Enabling System Audio / Microphone / Two-way opens a WebRTC session to `wss://<device>:<wsPort>/audio`. That socket is not the VNC websockify path (`/screen0`, …).
 
 A compact Settings button remains available in the corner of the Screencast-VNC view so Video Wall and Console operators can open Settings without relying on the sliding control bar handle. Opening or closing Settings does not disconnect VNC.
 
@@ -36,16 +36,16 @@ Visibility of the content/playlist name label, mute icon, and noVNC left side co
 
 | Mode | Ownership | Persistence |
 |------|-----------|-------------|
-| Video Wall | CLEVER-Service template fields `show_content_name`, `show_mute_icon`, `show_screencast_settings` | Slot Overlay button beside Mute BG Full; soft `overlay_update` to players |
+| Video Wall | CLEVER Server template fields `show_content_name`, `show_mute_icon`, `show_screencast_settings` | Slot Overlay button beside Mute BG Full; soft `overlay_update` to players |
 | Console | Preview OSD prefs in `localStorage` key `consoleOverlaySettings` | Device-local; **does not** write Video Wall template settings |
 
 Hiding the mute icon or noVNC side panel does not change mute state or the VNC/MediaMTX connection. The left control bar / settings arrow is toggled with `show_settings` / `cleverSetShowSettings` inside CLEVER-node without remounting the webview (slot embeds have no floating gear FAB).
 
-CLEVER-Service fans out soft `mute_update` payloads **synchronously** to each Video Wall player's `:9000/api/mute_update` (falls back to `/api/sync`) so audio changes apply immediately without waiting for the 10s poll cycle. Only the affected slot is updated.
+CLEVER Server fans out soft `mute_update` payloads **synchronously** to each Video Wall player's `:9000/api/mute_update` (falls back to `/api/sync`) so audio changes apply immediately without waiting for the 10s poll cycle. Only the affected slot is updated.
 
 Webcast slot toolbars default to the **bottom** of the slot. Drag using the dedicated move handle (≡); Back / Forward / Zoom stay clickable.
 
-**Mute Background Slots During Full Screen** is managed in the CLEVER-Service preview UI that this player loads (Video Wall and Console).
+**Mute Background Slots During Full Screen** is managed in the CLEVER Server preview UI that this player loads (Video Wall and Console).
 
 When background muting is enabled:
 

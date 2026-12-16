@@ -1,6 +1,6 @@
 # Office Tools (Player notes)
 
-CLEVER-Player does **not** implement the Office Tools document renderer itself. Video Wall and Console load CLEVER-Service preview pages, which mount `SlotOfficePlayback` for `mode=office` (including remapped legacy `liveoffice` rows).
+CLEVER-Player does **not** implement the Office Tools document renderer itself. Video Wall and Console load CLEVER Server preview pages, which mount `SlotOfficePlayback` for `mode=office` (including remapped legacy `liveoffice` rows).
 
 ## What the player provides
 
@@ -25,7 +25,7 @@ Self-signed LAN TLS for the document engine follows the existing certificate pol
 
 ## Preview failures (“file content does not match the file extension”)
 
-Video Wall / Console preview uses the **same** CLEVER-Service document URL and DocsAPI config as `/office/editor`. A content-mismatch error is almost always a Service-side byte/download problem, not a player renderer bug.
+Video Wall / Console preview uses the **same** CLEVER Server document URL and DocsAPI config as `/office/editor`. A content-mismatch error is almost always a Service-side byte/download problem, not a player renderer bug.
 
 Checklist:
 

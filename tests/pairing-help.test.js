@@ -10,6 +10,8 @@ test('setup guide explains service host and OTP pairing', () => {
   assert.match(steps, /192\.168\.1\.44/)
   assert.match(steps, /six-digit OTP/)
   assert.match(steps, /Scan Players/)
+  assert.match(steps, /CLEVER Server/)
+  assert.doesNotMatch(steps, /CLEVER-Service/)
 })
 
 test('connection failures include troubleshooting steps', () => {
@@ -17,7 +19,7 @@ test('connection failures include troubleshooting steps', () => {
     serviceHost: '192.168.1.44',
     controllerPort: 80
   })
-  assert.match(refused.summary, /refused/)
+  assert.match(refused.summary, /CLEVER Server refused/)
   assert.match(refused.steps.join(' '), /192\.168\.1\.44/)
   assert.match(refused.steps.join(' '), /port 80/)
 

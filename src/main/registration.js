@@ -161,7 +161,7 @@ async function announce() {
   })
   try {
     const result = await postJson('/api/player/announce', body)
-    playerLog.info('Announced to CLEVER-Service', {
+    playerLog.info('Announced to CLEVER Server', {
       registrationStatus: result.registrationStatus,
       deviceId: info.deviceId
     })
@@ -334,7 +334,7 @@ async function acknowledgeAppliedConfig() {
 }
 
 /**
- * Immediate pull triggered by CLEVER-Service NotifyPlayerConfigSyncJob.
+ * Immediate pull triggered by CLEVER Server NotifyPlayerConfigSyncJob.
  */
 async function pullAndApplyConfig() {
   return heartbeat()

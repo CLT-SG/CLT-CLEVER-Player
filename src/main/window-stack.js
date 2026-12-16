@@ -3,7 +3,7 @@
 /**
  * Console mode uses two windows:
  * - mainWin  → Console login / preview (player surface)
- * - serverWin → management UI (CLEVER-Service)
+ * - serverWin → management UI (CLEVER Server)
  *
  * Startup keeps Console login/preview on top. Operators bring management
  * forward with Alt+PageUp / app-switchwindow.

@@ -51,7 +51,7 @@ function persist(data) {
 /**
  * Stable CLEVER-Player device identity. Survives IP, hostname, and DHCP changes.
  * New installations receive a 16-digit ID. An existing UUID is preserved as
- * legacyDeviceId so CLEVER-Service can migrate the registered row.
+ * legacyDeviceId so CLEVER Server can migrate the registered row.
  */
 function getOrCreateDeviceId() {
   const raw = readRaw()
