@@ -13,13 +13,15 @@ const { postJson } = require('./registration')
 const { getLoggers } = require('./logger')
 const { isValidHost } = require('./config-template')
 const configService = require('./config-service')
+const { pairingFailureHelp } = require('./pairing-help')
 
 let pairingState = {
   status: 'idle',
   sessionId: null,
   expiresAt: null,
   otp: null,
-  message: null
+  message: null,
+  help: []
 }
 let statusTimer = null
 
@@ -95,10 +97,29 @@ function publicPairingState() {
     expiresAt: pairingState.expiresAt,
     otp: pairingState.otp,
     message: pairingState.message,
+    help: pairingState.help || [],
     hostname: getConfiguredHostname() || buildDeviceInfo().hostname,
     serviceHost: currentServiceHost(),
     deviceId: getOrCreateDeviceId()
   }
+}
+
+function serviceContext() {
+  const values = configService.getValues() || {}
+  return {
+    serviceHost: currentServiceHost(),
+    controllerPort: Number(values.CONTROLLER_PORT) || 80
+  }
+}
+
+function applyPairingFailure(error) {
+  const help = pairingFailureHelp(error, serviceContext())
+  pairingState.status = pairingState.status === 'locked' || pairingState.status === 'expired'
+    ? pairingState.status
+    : 'error'
+  pairingState.message = help.summary
+  pairingState.help = help.steps
+  return help
 }
 
 function saveServiceHost(value) {
@@ -127,7 +148,10 @@ function saveHostname(hostname) {
 async function startPairing() {
   const { playerLog, errorLog } = getLoggers()
   if (!parseServiceTarget(currentServiceHost())) {
-    throw new Error('Set the CLEVER-Service host before starting pairing')
+    const help = applyPairingFailure(new Error('Set the CLEVER-Service host before starting pairing'))
+    const err = new Error(help.summary)
+    err.help = help.steps
+    throw err
   }
   const info = buildDeviceInfo()
   const hostname = getConfiguredHostname() || info.hostname
@@ -140,7 +164,8 @@ async function startPairing() {
       sessionId: result.sessionId,
       expiresAt: result.expiresAt,
       otp: result.otp,
-      message: 'Enter this OTP in CLEVER-Service to activate the device'
+      message: 'Enter this OTP in CLEVER-Service to activate the device',
+      help: []
     }
     markSetupComplete()
     startStatusPoll()
@@ -150,10 +175,12 @@ async function startPairing() {
     })
     return publicPairingState()
   } catch (err) {
-    pairingState.status = 'error'
-    pairingState.message = err && err.message ? err.message : 'Pairing failed'
+    const help = applyPairingFailure(err)
     errorLog.warn('Pairing start failed', pairingState.message)
-    throw err
+    const wrapped = new Error(help.summary)
+    wrapped.help = help.steps
+    wrapped.statusCode = err && err.statusCode
+    throw wrapped
   }
 }
 
@@ -172,6 +199,11 @@ async function pollPairingStatus() {
       pairingState.status = 'registered'
       pairingState.otp = null
       pairingState.message = claimed ? 'Device registered' : 'Registered. Waiting for credential claim.'
+      pairingState.help = claimed ? [] : [
+        'CLEVER-Service accepted the OTP, but this player has not stored the device credentials yet.',
+        'Keep this player open and connected to the saved Service host.',
+        'If this message stays, start pairing again and activate the new OTP.'
+      ]
       stopStatusPoll()
       const commandLoop = require('./command-loop')
       commandLoop.startCommandLoop()
@@ -179,16 +211,23 @@ async function pollPairingStatus() {
     }
     if (result.lockedUntil) {
       pairingState.status = 'locked'
-      pairingState.message = 'Too many invalid attempts. Try again later.'
+      const locked = pairingFailureHelp(new Error('Pairing is temporarily locked after repeated invalid attempts'), serviceContext())
+      pairingState.message = locked.summary
+      pairingState.help = locked.steps
     } else if (result.pairingStatus === 'waiting_otp') {
       pairingState.status = 'waiting_otp'
+      pairingState.help = []
     } else if (pairingState.expiresAt && Date.parse(pairingState.expiresAt) <= Date.now()) {
       pairingState.status = 'expired'
       pairingState.otp = null
-      pairingState.message = 'OTP expired. Request a new code.'
+      const expired = pairingFailureHelp(new Error('OTP has expired. Request a new OTP on the Video Wall.'), serviceContext())
+      pairingState.message = expired.summary
+      pairingState.help = expired.steps
     }
   } catch (err) {
-    pairingState.message = err && err.message ? err.message : 'Pairing status unavailable'
+    const help = pairingFailureHelp(err, serviceContext())
+    pairingState.message = help.summary
+    pairingState.help = help.steps
   }
   return publicPairingState()
 }

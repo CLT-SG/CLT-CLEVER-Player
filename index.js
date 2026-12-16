@@ -376,9 +376,15 @@ function registerShortcuts() {
 async function bootstrapWithConfig() {
   const { log } = getLoggers()
   createWindows()
+  let finishStartupSplash = null
   registerIpcHandlers({
     getWindows: () => ({ mainWin, serverWin }),
-    reloadPlayer
+    reloadPlayer,
+    finishStartupSplash: () => {
+      if (typeof finishStartupSplash === 'function') {
+        finishStartupSplash()
+      }
+    }
   })
   registerShortcuts()
   setupUpdater({
@@ -391,7 +397,33 @@ async function bootstrapWithConfig() {
     app.exit(0)
   }, 432000000)
 
+  await showStartupSplash(() => {
+    finishStartupSplash = null
+  }, (release) => {
+    finishStartupSplash = release
+  })
   await reloadPlayer()
+}
+
+async function showStartupSplash(clearRelease, setRelease) {
+  if (!mainWin || mainWin.isDestroyed()) {
+    return
+  }
+  const splashDone = new Promise((resolve) => {
+    const timer = setTimeout(resolve, 5000)
+    setRelease(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+  applyWindowMode(mainWin, configService.getValues(), screen.getPrimaryDisplay())
+  await mainWin.loadURL(getLocalFileUrl('src/boot.html'))
+  if (!mainWin.isVisible()) {
+    mainWin.show()
+  }
+  mainWin.focus()
+  await splashDone
+  clearRelease()
 }
 
 async function bootstrapFirstRun() {

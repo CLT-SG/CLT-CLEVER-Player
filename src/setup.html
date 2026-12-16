@@ -6,24 +6,86 @@
   <title>CLEVER Player setup</title>
   <style>
     html, body { height: 100%; }
-    body { margin: 0; font-family: Arial, sans-serif; background: #1f1d1d; color: #f4f1ea; display: flex; }
-    main { max-width: 760px; width: 100%; margin: auto; padding: 32px 24px; box-sizing: border-box; }
-    h1 { margin: 0 0 8px; font-size: 28px; }
-    p { color: #d7d0c4; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: #f4f1ea;
+      background: #161414;
+      overflow: auto;
+    }
+    .sky {
+      position: fixed;
+      inset: -18%;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(216, 161, 90, 0.42), transparent 30%),
+        radial-gradient(circle at 82% 18%, rgba(86, 128, 164, 0.32), transparent 34%),
+        radial-gradient(circle at 48% 86%, rgba(132, 78, 52, 0.38), transparent 32%),
+        #161414;
+      animation: drift 10s ease-in-out infinite alternate;
+    }
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 980px;
+      width: calc(100% - 48px);
+      margin: 36px auto;
+      padding: 28px 28px 32px;
+      box-sizing: border-box;
+      background: rgba(31, 29, 29, 0.88);
+      border: 1px solid rgba(216, 161, 90, 0.28);
+      border-radius: 18px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+      animation: slideIn 520ms ease-out both;
+    }
+    h1 { margin: 0 0 8px; font-size: 30px; }
+    h2 { margin: 22px 0 8px; font-size: 20px; }
+    p, li { color: #d7d0c4; }
     label { display: block; margin: 16px 0 6px; }
     input { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px; }
     .meta { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; margin: 18px 0; }
     .meta dt { color: #b9b1a4; }
+    .guide { margin: 8px 0 0; padding-left: 22px; animation: slideUp 480ms ease-out 120ms both; }
+    .guide li { margin: 6px 0; }
     .otp { font-size: 56px; letter-spacing: 10px; text-align: center; margin: 18px 0; }
     button { border: 0; border-radius: 999px; padding: 10px 18px; font-size: 16px; cursor: pointer; background: #d8a15a; color: #1f1d1d; }
     button:disabled { opacity: 0.5; cursor: default; }
     .status { min-height: 24px; }
+    #pairing, #help {
+      animation: slideIn 420ms ease-out both;
+    }
+    #help {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(92, 42, 36, 0.55);
+      border: 1px solid rgba(232, 146, 124, 0.45);
+    }
+    #help h2 { margin-top: 0; }
+    #help ol { margin: 8px 0 0; padding-left: 22px; }
+    @keyframes drift {
+      from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+      to { transform: translate3d(1.5%, 1.5%, 0) scale(1.05); }
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(36px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sky, main, .guide, #pairing, #help { animation: none; }
+    }
   </style>
 </head>
 <body>
+  <div class="sky" aria-hidden="true"></div>
   <main>
     <h1>Video Wall setup</h1>
-    <p>Enter the CLEVER-Service host, then start pairing. Use the internet name or the local address. The Device ID stays the same if that host or the network changes.</p>
+    <p>Follow these steps to connect this player to CLEVER-Service and pair it.</p>
+    <ol class="guide" id="guide"></ol>
     <dl class="meta">
       <dt>Device ID</dt><dd id="deviceId">-</dd>
       <dt>Player hostname</dt><dd id="playerHostname">-</dd>
@@ -39,13 +101,20 @@
     </p>
     <section id="pairing" hidden>
       <h2>Pairing</h2>
+      <p>Keep this screen open. In CLEVER-Service, scan players and enter this OTP for the Device ID above.</p>
       <div class="otp" id="otp">------</div>
       <p id="countdown"></p>
       <p class="status" id="status"></p>
       <button id="renew" type="button" hidden>Request new OTP</button>
     </section>
+    <section id="help" hidden>
+      <h2>Troubleshooting</h2>
+      <p id="helpSummary"></p>
+      <ol id="helpSteps"></ol>
+    </section>
     <p class="status" id="message"></p>
   </main>
+  <script src="main/pairing-help.js"></script>
   <script src="setup.js"></script>
 </body>
 </html>

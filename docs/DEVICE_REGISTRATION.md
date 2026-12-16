@@ -10,6 +10,33 @@
 - After a device token is stored, startup skips the legacy “activation key is required” page. That page remains only for devices that are not registered and do not already have a matching serial key. Setup, activation, and playback windows fit the display work area.
 - After registration, the player polls `POST /api/player/commands` so Service can manage the wall without a fixed local IP.
 
+## Setup and pairing
+
+1. Start CLEVER-Player. The startup screen plays a short background animation, then setup opens if the device is not registered.
+2. Confirm the Device ID, player hostname, LAN MAC, local IP, and network status.
+3. Enter the CLEVER-Service host. Use the internet name, for example `clever.closed-loop.biz`, or the local address, for example `192.168.1.44`.
+4. Save the Service host, then choose **Start Pairing**.
+5. The player shows a six-digit OTP. The code expires after five minutes.
+6. In CLEVER-Service, open **Video Wall & Console**, choose **Scan Players**, and activate this Device ID with the OTP shown on the player.
+7. Leave the player open until it reports that the device is registered. It then opens the assigned Video Wall or Console view.
+
+The same setup screen is used on Windows and Ubuntu. The player connects outbound to CLEVER-Service, so a player behind NAT does not need an inbound port forward.
+
+## If setup or pairing fails
+
+The setup screen shows a Troubleshooting panel with the failure and the next checks.
+
+| Failure | What to check |
+| --- | --- |
+| Host name could not be resolved | Spelling of the Service host, DNS, or use the local IP instead of an unresolved name. |
+| Connection refused | CLEVER-Service is running, the host and controller port are correct, and outbound access is allowed. |
+| Could not reach Service | Network cable or Wi-Fi, firewall, and whether a private LAN address is reachable from this player. |
+| Certificate was not accepted | Certificate host name, expiry, and the player clock. |
+| Pairing API not found | The host is CLEVER-Service and that Service version supports Device ID pairing. |
+| OTP expired | Request a new OTP on the player and enter the new code in Service. |
+| Pairing locked | Wait for the lock to end, then request a new OTP. Do not retry the old code. |
+| Device revoked | Re-pair from the Service device details, then request a new OTP. |
+
 ## Flow
 
 1. On startup the player **announces** to `POST /api/player/announce`.

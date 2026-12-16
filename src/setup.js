@@ -14,12 +14,60 @@ const countdownEl = document.getElementById('countdown')
 const statusEl = document.getElementById('status')
 const renewBtn = document.getElementById('renew')
 const messageEl = document.getElementById('message')
+const guideEl = document.getElementById('guide')
+const helpEl = document.getElementById('help')
+const helpSummaryEl = document.getElementById('helpSummary')
+const helpStepsEl = document.getElementById('helpSteps')
 
 let expiresAt = null
 let timer = null
+let serviceContext = { serviceHost: '', controllerPort: 80 }
 
 function setMessage(text) {
   messageEl.textContent = text || ''
+}
+
+function showHelp(summary, steps) {
+  const items = Array.isArray(steps) ? steps.filter(Boolean) : []
+  if (!summary && items.length === 0) {
+    helpEl.hidden = true
+    helpSummaryEl.textContent = ''
+    helpStepsEl.innerHTML = ''
+    return
+  }
+  helpEl.hidden = false
+  helpEl.style.animation = 'none'
+  void helpEl.offsetWidth
+  helpEl.style.animation = ''
+  helpSummaryEl.textContent = summary || ''
+  helpStepsEl.innerHTML = ''
+  items.forEach((step) => {
+    const item = document.createElement('li')
+    item.textContent = step
+    helpStepsEl.appendChild(item)
+  })
+}
+
+function helpFor(error) {
+  if (window.pairingHelp && typeof window.pairingHelp.pairingFailureHelp === 'function') {
+    return window.pairingHelp.pairingFailureHelp(error, serviceContext)
+  }
+  return {
+    summary: (error && error.message) || 'Setup failed.',
+    steps: ['Check the CLEVER-Service host, then try again.']
+  }
+}
+
+function renderGuide() {
+  const steps = window.pairingHelp && window.pairingHelp.setupGuideSteps
+    ? window.pairingHelp.setupGuideSteps()
+    : []
+  guideEl.innerHTML = ''
+  steps.forEach((step) => {
+    const item = document.createElement('li')
+    item.textContent = step
+    guideEl.appendChild(item)
+  })
 }
 
 async function refresh() {
@@ -28,6 +76,10 @@ async function refresh() {
   playerHostnameEl.textContent = state.hostname || '-'
   macEl.textContent = state.macAddress || 'Unavailable'
   ipEl.textContent = state.ip || '-'
+  serviceContext = {
+    serviceHost: state.serviceHost || serviceHostEl.value || '',
+    controllerPort: state.controllerPort || 80
+  }
   const online = (state.networkInterfaces || []).some((iface) => !iface.internal && iface.family === 'IPv4')
   networkEl.textContent = online ? 'Connected' : 'No LAN address detected'
   if (!serviceHostEl.value) serviceHostEl.value = state.serviceHost || ''
@@ -40,11 +92,22 @@ async function refresh() {
 
 function renderPairing(pairing) {
   if (!pairing || pairing.status === 'idle') return
-  pairingEl.hidden = false
+  if (pairingEl.hidden) {
+    pairingEl.hidden = false
+    pairingEl.style.animation = 'none'
+    void pairingEl.offsetWidth
+    pairingEl.style.animation = ''
+  }
   otpEl.textContent = pairing.otp || '------'
   statusEl.textContent = pairing.message || pairing.status
   expiresAt = pairing.expiresAt ? Date.parse(pairing.expiresAt) : null
   renewBtn.hidden = pairing.status !== 'expired' && pairing.status !== 'error' && pairing.status !== 'locked'
+  const failed = pairing.status === 'error' || pairing.status === 'expired' || pairing.status === 'locked' || (Array.isArray(pairing.help) && pairing.help.length > 0 && pairing.status !== 'registered')
+  if (failed) {
+    showHelp(pairing.message, pairing.help)
+  } else if (pairing.status === 'waiting_otp') {
+    showHelp('', [])
+  }
   if (pairing.status === 'registered') {
     window.ipcRenderer.send('setup-finished')
   }
@@ -66,10 +129,15 @@ saveBtn.addEventListener('click', async () => {
   try {
     const state = await window.ipcRenderer.invoke('setup-save-service-host', serviceHostEl.value)
     serviceHostEl.value = state.serviceHost || serviceHostEl.value
+    serviceContext.serviceHost = state.serviceHost || serviceHostEl.value
+    serviceContext.controllerPort = state.controllerPort || serviceContext.controllerPort
     pairBtn.disabled = !state.serviceHost
+    showHelp('', [])
     setMessage('CLEVER-Service host saved. Device ID is unchanged.')
   } catch (err) {
-    setMessage(err && err.message ? err.message : 'Could not save the CLEVER-Service host')
+    const help = helpFor(err)
+    setMessage(help.summary)
+    showHelp(help.summary, help.steps)
   }
 })
 
@@ -77,18 +145,31 @@ async function startPairing() {
   try {
     const pairing = await window.ipcRenderer.invoke('setup-start-pairing')
     renderPairing(pairing)
-    setMessage('')
+    if (pairing && pairing.status === 'error') {
+      setMessage(pairing.message || 'Pairing failed')
+      showHelp(pairing.message, pairing.help)
+    } else {
+      setMessage('')
+    }
   } catch (err) {
-    setMessage(err && err.message ? err.message : 'Pairing failed')
+    const help = helpFor(err)
+    setMessage(help.summary)
+    showHelp(help.summary, help.steps)
   }
 }
 
 pairBtn.addEventListener('click', startPairing)
 renewBtn.addEventListener('click', startPairing)
 
+renderGuide()
+
 timer = setInterval(() => {
   tickCountdown()
   refresh().catch(() => {})
 }, 2000)
 
-refresh().catch((err) => setMessage(err && err.message ? err.message : 'Setup unavailable'))
+refresh().catch((err) => {
+  const help = helpFor(err)
+  setMessage(help.summary)
+  showHelp(help.summary, help.steps)
+})

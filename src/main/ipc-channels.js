@@ -45,7 +45,8 @@ const INVOKE_CHANNELS = Object.freeze([
   'setup-get-state',
   'setup-save-hostname',
   'setup-save-service-host',
-  'setup-start-pairing'
+  'setup-start-pairing',
+  'boot-finished'
 ])
 
 const RECEIVE_CHANNELS = Object.freeze([

@@ -74,7 +74,7 @@ function getWindowFromEvent(event, windows) {
   return null
 }
 
-function registerIpcHandlers({ getWindows, reloadPlayer }) {
+function registerIpcHandlers({ getWindows, reloadPlayer, finishStartupSplash }) {
   const { log, errorLog, playerLog } = getLoggers()
   setOsdShortcutWindows(getWindows)
 
@@ -381,7 +381,22 @@ function registerIpcHandlers({ getWindows, reloadPlayer }) {
     if (!validateSender(event, 'setup-start-pairing')) {
       throw new Error('Blocked')
     }
-    return require('./pairing').startPairing()
+    const pairing = require('./pairing')
+    try {
+      return await pairing.startPairing()
+    } catch {
+      return pairing.publicPairingState()
+    }
+  })
+
+  ipcMain.handle('boot-finished', (event) => {
+    if (!validateSender(event, 'boot-finished')) {
+      throw new Error('Blocked')
+    }
+    if (typeof finishStartupSplash === 'function') {
+      finishStartupSplash()
+    }
+    return true
   })
 
   ipcMain.on('setup-finished', async (event) => {

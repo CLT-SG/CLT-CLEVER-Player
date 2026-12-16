@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>CLEVER Player</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body {
+      overflow: hidden;
+      color: #f4f1ea;
+      font-family: Arial, sans-serif;
+      background: #161414;
+    }
+    .sky {
+      position: fixed;
+      inset: -20%;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(216, 161, 90, 0.45), transparent 32%),
+        radial-gradient(circle at 80% 30%, rgba(88, 132, 168, 0.35), transparent 36%),
+        radial-gradient(circle at 50% 80%, rgba(120, 72, 48, 0.4), transparent 34%),
+        #161414;
+      animation: drift 8s ease-in-out infinite alternate;
+    }
+    .panel {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      animation: rise 700ms ease-out both;
+    }
+    h1 { margin: 0; font-size: 42px; letter-spacing: 1px; }
+    p { margin: 12px 0 0; color: #d7d0c4; }
+    .bar {
+      width: min(320px, 70vw);
+      height: 4px;
+      margin-top: 28px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      overflow: hidden;
+    }
+    .bar span {
+      display: block;
+      height: 100%;
+      width: 40%;
+      border-radius: inherit;
+      background: #d8a15a;
+      animation: slide 1.2s ease-in-out infinite;
+    }
+    @keyframes drift {
+      from { transform: translate3d(-2%, -1%, 0) scale(1); }
+      to { transform: translate3d(2%, 2%, 0) scale(1.06); }
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slide {
+      from { transform: translateX(-120%); }
+      to { transform: translateX(280%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sky, .panel, .bar span { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+  <div class="panel">
+    <h1>CLEVER Player</h1>
+    <p>Starting</p>
+    <div class="bar" aria-hidden="true"><span></span></div>
+  </div>
+  <script src="boot.js"></script>
+</body>
+</html>
