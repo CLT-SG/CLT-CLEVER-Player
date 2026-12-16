@@ -74,7 +74,7 @@ function getWindowFromEvent(event, windows) {
   return null
 }
 
-function registerIpcHandlers({ getWindows, reloadPlayer }) {
+function registerIpcHandlers({ getWindows, reloadPlayer, finishStartupSplash }) {
   const { log, errorLog, playerLog } = getLoggers()
   setOsdShortcutWindows(getWindows)
 
@@ -356,6 +356,54 @@ function registerIpcHandlers({ getWindows, reloadPlayer }) {
       return null
     }
     return QRCode.toDataURL(text, { margin: 1, width: 280 })
+  })
+
+  ipcMain.handle('setup-get-state', (event) => {
+    if (!validateSender(event, 'setup-get-state')) return null
+    return require('./pairing').getSetupState()
+  })
+
+  ipcMain.handle('setup-save-hostname', (event, hostname) => {
+    if (!validateSender(event, 'setup-save-hostname')) {
+      throw new Error('Blocked')
+    }
+    return require('./pairing').saveServiceHost(hostname)
+  })
+
+  ipcMain.handle('setup-save-service-host', (event, serviceHost) => {
+    if (!validateSender(event, 'setup-save-service-host')) {
+      throw new Error('Blocked')
+    }
+    return require('./pairing').saveServiceHost(serviceHost)
+  })
+
+  ipcMain.handle('setup-start-pairing', async (event) => {
+    if (!validateSender(event, 'setup-start-pairing')) {
+      throw new Error('Blocked')
+    }
+    const pairing = require('./pairing')
+    try {
+      return await pairing.startPairing()
+    } catch {
+      return pairing.publicPairingState()
+    }
+  })
+
+  ipcMain.handle('boot-finished', (event) => {
+    if (!validateSender(event, 'boot-finished')) {
+      throw new Error('Blocked')
+    }
+    if (typeof finishStartupSplash === 'function') {
+      finishStartupSplash()
+    }
+    return true
+  })
+
+  ipcMain.on('setup-finished', async (event) => {
+    if (!validateSender(event, 'setup-finished')) return
+    if (typeof reloadPlayer === 'function') {
+      await reloadPlayer()
+    }
   })
 
   ipcMain.handle('app-get-config', (event) => {

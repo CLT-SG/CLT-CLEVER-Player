@@ -233,11 +233,11 @@ describe('window bounds', () => {
     )
   })
 
-  test('videowall setBounds keeps the exact template resolution', () => {
+  test('videowall setBounds stays inside the work area', () => {
     const workArea = { x: 0, y: 0, width: 1536, height: 824 }
     assert.deepEqual(
       resolveRendererWindowBounds({ x: 0, y: 0, width: 3840, height: 2160 }, workArea, 'videowall'),
-      { x: 0, y: 0, width: 3840, height: 2160 }
+      { x: 0, y: 0, width: 1536, height: 824 }
     )
   })
 
@@ -272,7 +272,7 @@ describe('window bounds', () => {
     assert.deepEqual(calls, [['kiosk', true]])
   })
 
-  test('applyWindowMode does not overwrite Video Wall template bounds with the work area', () => {
+  test('applyWindowMode fits a Video Wall window to the work area', () => {
     const display = { workArea: { width: 1600, height: 900 } }
     const calls = []
     const win = {
@@ -281,14 +281,16 @@ describe('window bounds', () => {
       setFullScreen(value) { calls.push(['fullscreen', value]) },
       setBounds(bounds) { calls.push(['bounds', bounds]) }
     }
-    applyWindowMode(win, { CTRL_TYPE: 'videowall', KIOSK_MODE: false, FULLSCREEN: false }, display)
+    const fitted = applyWindowMode(win, { CTRL_TYPE: 'videowall', KIOSK_MODE: false, FULLSCREEN: false }, display)
+    assert.deepEqual(fitted, { x: 0, y: 0, width: 1600, height: 900 })
     assert.deepEqual(calls, [
       ['kiosk', false],
-      ['fullscreen', false]
+      ['fullscreen', false],
+      ['bounds', { x: 0, y: 0, width: 1600, height: 900 }]
     ])
   })
 
-  test('applyWindowMode leaves Video Wall out of kiosk so template size can apply', () => {
+  test('applyWindowMode leaves Video Wall out of kiosk and still fits the work area', () => {
     const display = { workArea: { width: 1600, height: 900 } }
     const calls = []
     const win = {
@@ -298,10 +300,11 @@ describe('window bounds', () => {
       setBounds(bounds) { calls.push(['bounds', bounds]) }
     }
     const result = applyWindowMode(win, { CTRL_TYPE: 'videowall', KIOSK_MODE: true, FULLSCREEN: true }, display)
-    assert.equal(result, null)
+    assert.deepEqual(result, { x: 0, y: 0, width: 1600, height: 900 })
     assert.deepEqual(calls, [
       ['kiosk', false],
-      ['fullscreen', false]
+      ['fullscreen', false],
+      ['bounds', { x: 0, y: 0, width: 1600, height: 900 }]
     ])
   })
 })

@@ -1,23 +1,23 @@
 # Slot editing and Console OSD ownership
 
-CLEVER-Player hosts the Electron shell for Console and Video Wall. Interactive slot layout editing and the Console operator OSD are implemented in **CLEVER-Service** preview pages loaded by this player.
+CLEVER-Player hosts the Electron shell for Console and Video Wall. Interactive slot layout editing and the Console operator OSD are implemented in **CLEVER Server** preview pages loaded by this player.
 
 ## Player responsibilities
 
 - Open the correct preview URL for `CTRL_TYPE` (`console` | `videowall`).
-- Preserve exact Video Wall window bounds from the template resolution.
+- Fit the Video Wall window to the monitor work area so playback fills the screen.
 - Forward device registration/heartbeat; do not fork Assign Source or Screencast registries.
 
 ## Console OSD shortcut
 
 - **Alt+O** is registered by CLEVER-Player and sends `app-toggleOsd` to the preview window.
 - This works while a Screencast/VNC `<webview>` has focus (unlike page-level key handlers alone).
-- Hover-to-show OSD was removed in CLEVER-Service so remote control is not interrupted.
+- Hover-to-show OSD was removed in CLEVER Server so remote control is not interrupted.
 - Named preset shortkeys write layout JSON into `localStorage` via `encodeLocalStorageJson` (objects must not be coerced with `String(object)`). Service owns preset CRUD; Player only applies the stored layout payload.
 
 ## Push to Video Wall (Console)
 
-CLEVER-Service owns the two Console workflows; the player only hosts the destination Video Wall window:
+CLEVER Server owns the two Console workflows; the player only hosts the destination Video Wall window:
 
 | Workflow | Service UI | Player role |
 |----------|------------|-------------|

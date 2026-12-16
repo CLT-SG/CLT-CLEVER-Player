@@ -11,70 +11,167 @@ function deviceIdPath() {
   return path.join(getAppDir(), FILE_NAME)
 }
 
-/**
- * Stable CLEVER-Player device identity. Survives IP/DHCP changes.
- * Stored under ~/clever-console/device-id.json.
- */
-function getOrCreateDeviceId() {
-  const file = deviceIdPath()
-  try {
-    if (fs.existsSync(file)) {
-      const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
-      if (raw && typeof raw.deviceId === 'string' && raw.deviceId.length >= 8) {
-        return raw.deviceId
-      }
-    }
-  } catch {
-    // regenerate below
-  }
-
-  const deviceId = crypto.randomUUID
-    ? crypto.randomUUID()
-    : crypto.randomBytes(16).toString('hex')
-  try {
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, JSON.stringify({ deviceId, createdAt: new Date().toISOString() }, null, 2))
-  } catch {
-    // still return ephemeral id this session
-  }
-  return deviceId
+function isPermanentDeviceId(value) {
+  return typeof value === 'string' && /^\d{16}$/.test(value)
 }
 
-function getStoredDeviceToken() {
-  const file = deviceIdPath()
-  try {
-    if (!fs.existsSync(file)) return null
-    const raw = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return raw && raw.deviceToken ? String(raw.deviceToken) : null
-  } catch {
-    return null
+function generatePermanentDeviceId() {
+  // 16 decimal digits, including leading zeros. Stored as a string.
+  let digits = ''
+  while (digits.length < 16) {
+    digits += String(crypto.randomInt(0, 10))
   }
+  return digits
 }
 
-function readDeviceFile() {
+function readRaw() {
   const file = deviceIdPath()
   try {
     if (fs.existsSync(file)) {
       return JSON.parse(fs.readFileSync(file, 'utf8')) || {}
     }
   } catch {
-    // ignore
+    // regenerate below
   }
   return {}
 }
 
-function writeDeviceFile(patch) {
+function persist(data) {
   const file = deviceIdPath()
-  const data = Object.assign({ deviceId: getOrCreateDeviceId() }, readDeviceFile(), patch || {})
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, JSON.stringify(data, null, 2))
+  fs.writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 })
+  try {
+    fs.chmodSync(file, 0o600)
+  } catch {
+    // Windows may ignore POSIX modes.
+  }
   return data
+}
+
+/**
+ * Stable CLEVER-Player device identity. Survives IP, hostname, and DHCP changes.
+ * New installations receive a 16-digit ID. An existing UUID is preserved as
+ * legacyDeviceId so CLEVER Server can migrate the registered row.
+ */
+function getOrCreateDeviceId() {
+  const raw = readRaw()
+  if (isPermanentDeviceId(raw.deviceId)) {
+    return raw.deviceId
+  }
+
+  const next = {
+    deviceId: generatePermanentDeviceId(),
+    createdAt: raw.createdAt || new Date().toISOString(),
+    hostname: raw.hostname || null,
+    setupComplete: !!raw.setupComplete,
+    deviceToken: raw.deviceToken || null,
+    refreshToken: raw.refreshToken || null,
+    accessToken: raw.accessToken || null,
+    accessExpiresAt: raw.accessExpiresAt || null,
+    configAppliedRevision: raw.configAppliedRevision || 0
+  }
+  if (typeof raw.deviceId === 'string' && raw.deviceId.length >= 8) {
+    next.legacyDeviceId = raw.deviceId
+  } else if (raw.legacyDeviceId) {
+    next.legacyDeviceId = raw.legacyDeviceId
+  }
+
+  try {
+    persist(Object.assign({}, raw, next))
+  } catch {
+    // still return the generated id for this process
+  }
+  return next.deviceId
+}
+
+function getLegacyDeviceId() {
+  getOrCreateDeviceId()
+  const raw = readRaw()
+  return raw.legacyDeviceId || null
+}
+
+function getCreatedAt() {
+  getOrCreateDeviceId()
+  return readRaw().createdAt || null
+}
+
+function getConfiguredHostname() {
+  const raw = readRaw()
+  return raw.hostname ? String(raw.hostname) : null
+}
+
+function setConfiguredHostname(hostname) {
+  return writeDeviceFile({ hostname: String(hostname || '').trim() })
+}
+
+function isSetupComplete() {
+  return !!readRaw().setupComplete
+}
+
+function markSetupComplete() {
+  return writeDeviceFile({ setupComplete: true })
+}
+
+function regenerateDeviceIdAfterCollision() {
+  const raw = readRaw()
+  if (raw.deviceToken) {
+    return raw.deviceId
+  }
+  const deviceId = generatePermanentDeviceId()
+  writeDeviceFile({ deviceId, collisionRotatedAt: new Date().toISOString() })
+  return deviceId
+}
+
+function getStoredDeviceToken() {
+  const raw = readDeviceFile()
+  return raw && raw.deviceToken ? String(raw.deviceToken) : null
+}
+
+function getStoredRefreshToken() {
+  const raw = readDeviceFile()
+  return raw && raw.refreshToken ? String(raw.refreshToken) : null
+}
+
+function getStoredAccessToken() {
+  const raw = readDeviceFile()
+  return raw && raw.accessToken ? String(raw.accessToken) : null
+}
+
+function readDeviceFile() {
+  getOrCreateDeviceId()
+  return readRaw()
+}
+
+function writeDeviceFile(patch) {
+  const data = Object.assign({ deviceId: getOrCreateDeviceId() }, readRaw(), patch || {})
+  return persist(data)
 }
 
 function storeDeviceToken(token) {
   writeDeviceFile({
     deviceToken: token ? String(token) : null,
     tokenUpdatedAt: new Date().toISOString()
+  })
+}
+
+function storeCredentials(bundle) {
+  if (!bundle || typeof bundle !== 'object') return
+  writeDeviceFile({
+    deviceToken: bundle.deviceToken ? String(bundle.deviceToken) : getStoredDeviceToken(),
+    refreshToken: bundle.refreshToken ? String(bundle.refreshToken) : readRaw().refreshToken || null,
+    accessToken: bundle.accessToken ? String(bundle.accessToken) : readRaw().accessToken || null,
+    accessExpiresAt: bundle.accessExpiresAt || readRaw().accessExpiresAt || null,
+    tokenUpdatedAt: new Date().toISOString()
+  })
+}
+
+function clearCredentials() {
+  writeDeviceFile({
+    deviceToken: null,
+    refreshToken: null,
+    accessToken: null,
+    accessExpiresAt: null,
+    setupComplete: false
   })
 }
 
@@ -92,11 +189,44 @@ function storeAppliedConfigRevision(revision) {
   })
 }
 
+function rememberCommandId(commandId) {
+  if (!commandId) return false
+  const raw = readDeviceFile()
+  const seen = Array.isArray(raw.executedCommandIds) ? raw.executedCommandIds : []
+  if (seen.includes(commandId)) {
+    return false
+  }
+  seen.push(commandId)
+  writeDeviceFile({ executedCommandIds: seen.slice(-200) })
+  return true
+}
+
+function hasExecutedCommand(commandId) {
+  if (!commandId) return false
+  const seen = readDeviceFile().executedCommandIds
+  return Array.isArray(seen) && seen.includes(commandId)
+}
+
 module.exports = {
   getOrCreateDeviceId,
+  getLegacyDeviceId,
+  getCreatedAt,
+  getConfiguredHostname,
+  setConfiguredHostname,
+  isSetupComplete,
+  markSetupComplete,
+  isPermanentDeviceId,
+  generatePermanentDeviceId,
+  regenerateDeviceIdAfterCollision,
   getStoredDeviceToken,
+  getStoredRefreshToken,
+  getStoredAccessToken,
   storeDeviceToken,
+  storeCredentials,
+  clearCredentials,
   getAppliedConfigRevision,
   storeAppliedConfigRevision,
+  rememberCommandId,
+  hasExecutedCommand,
   deviceIdPath
 }

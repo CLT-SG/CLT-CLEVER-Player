@@ -7,10 +7,16 @@ const configService = require('./config-service')
 const {
   getOrCreateDeviceId,
   getStoredDeviceToken,
+  getStoredAccessToken,
+  getStoredRefreshToken,
   storeDeviceToken,
+  storeCredentials,
+  clearCredentials,
+  regenerateDeviceIdAfterCollision,
   getAppliedConfigRevision,
   storeAppliedConfigRevision
 } = require('./device-id')
+const { isPrivateHost } = require('./config-template')
 const { buildDeviceInfo } = require('./device-info')
 const { getLoggers } = require('./logger')
 
@@ -26,6 +32,33 @@ function loadPersistedRevision() {
   } catch {
     lastAppliedRevision = 0
   }
+}
+
+function connectionPath() {
+  try {
+    const host = new URL(controllerBase()).hostname
+    return isPrivateHost(host) ? 'local' : 'internet'
+  } catch {
+    return 'internet'
+  }
+}
+
+async function refreshAccessToken() {
+  const refreshToken = getStoredRefreshToken()
+  if (!refreshToken) return null
+  try {
+    const result = await postJson('/api/player/token/refresh', {
+      deviceId: getOrCreateDeviceId(),
+      refreshToken
+    })
+    if (result && result.accessToken) {
+      storeCredentials(result)
+      return result.accessToken
+    }
+  } catch {
+    return null
+  }
+  return null
 }
 
 function controllerBase() {
@@ -58,7 +91,7 @@ function postJson(pathname, body, timeoutMs) {
         Accept: 'application/json'
       },
       timeout: timeoutMs || 8000,
-      rejectUnauthorized: false
+      rejectUnauthorized: url.protocol === 'https:' && !isPrivateHost(url.hostname)
     }, (res) => {
       const chunks = []
       res.on('data', (c) => chunks.push(c))
@@ -102,7 +135,7 @@ async function tryClaimPendingToken(deviceId) {
   try {
     const result = await postJson('/api/player/claim', { deviceId })
     if (result && result.deviceToken) {
-      storeDeviceToken(result.deviceToken)
+      storeCredentials(result)
       return result.deviceToken
     }
   } catch {
@@ -121,17 +154,19 @@ async function announce() {
   }
   const body = Object.assign({}, info, {
     deviceToken: token || undefined,
+    accessToken: getStoredAccessToken() || undefined,
     configAppliedRevision: lastAppliedRevision,
-    appliedRole: currentAppliedRole()
+    appliedRole: currentAppliedRole(),
+    connectionPath: connectionPath()
   })
   try {
     const result = await postJson('/api/player/announce', body)
-    playerLog.info('Announced to CLEVER-Service', {
+    playerLog.info('Announced to CLEVER Server', {
       registrationStatus: result.registrationStatus,
       deviceId: info.deviceId
     })
     if (result.deviceToken) {
-      storeDeviceToken(result.deviceToken)
+      storeCredentials(result)
     }
     if (result.registrationStatus === 'registered' && !getStoredDeviceToken()) {
       await tryClaimPendingToken(info.deviceId)
@@ -139,7 +174,14 @@ async function announce() {
     await maybeApplyDesiredConfig(result)
     return result
   } catch (err) {
-    if (err && err.statusCode === 422) {
+    if (err && err.statusCode === 409 && String(err.message || '').includes('device_id_collision')) {
+      regenerateDeviceIdAfterCollision()
+      return announce()
+    }
+    if (err && (err.statusCode === 422 || err.statusCode === 403)) {
+      if (String(err.message || '').toLowerCase().includes('revoked')) {
+        clearCredentials()
+      }
       const claimed = await tryClaimPendingToken(info.deviceId)
       if (claimed) {
         return announce()
@@ -225,17 +267,19 @@ async function heartbeat() {
 
   const body = Object.assign({}, info, {
     deviceToken: token || undefined,
+    accessToken: getStoredAccessToken() || undefined,
     configAppliedRevision: lastAppliedRevision,
     appliedRole: currentAppliedRole(),
     reportedRole: currentAppliedRole(),
     reportedConfig,
-    configError: pendingConfigError || undefined
+    configError: pendingConfigError || undefined,
+    connectionPath: connectionPath()
   })
 
   try {
     const result = await postJson('/api/player/heartbeat', body)
     if (result.deviceToken) {
-      storeDeviceToken(result.deviceToken)
+      storeCredentials(result)
     }
 
     const pendingRevision = Number(result.configRevision) || 0
@@ -290,7 +334,7 @@ async function acknowledgeAppliedConfig() {
 }
 
 /**
- * Immediate pull triggered by CLEVER-Service NotifyPlayerConfigSyncJob.
+ * Immediate pull triggered by CLEVER Server NotifyPlayerConfigSyncJob.
  */
 async function pullAndApplyConfig() {
   return heartbeat()
@@ -353,5 +397,9 @@ module.exports = {
   getOrCreateDeviceId,
   currentAppliedRole,
   getLastAppliedRevision,
-  controllerBase
+  controllerBase,
+  postJson,
+  connectionPath,
+  refreshAccessToken,
+  clearCredentials
 }

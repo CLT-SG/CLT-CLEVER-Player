@@ -1,7 +1,7 @@
 'use strict'
 
 const os = require('os')
-const { getOrCreateDeviceId } = require('./device-id')
+const { getOrCreateDeviceId, getLegacyDeviceId, getCreatedAt, getConfiguredHostname } = require('./device-id')
 const configService = require('./config-service')
 
 function getScreen() {
@@ -12,16 +12,35 @@ function getScreen() {
   }
 }
 
-function primaryLanIp() {
+function collectNetworkInterfaces() {
   const ifaces = os.networkInterfaces()
+  const out = []
   for (const name of Object.keys(ifaces)) {
     for (const iface of ifaces[name] || []) {
-      if (iface.family === 'IPv4' && !iface.internal) {
-        return iface.address
-      }
+      const family = iface.family === 4 || iface.family === 'IPv4' ? 'IPv4' : (iface.family === 6 || iface.family === 'IPv6' ? 'IPv6' : String(iface.family || ''))
+      out.push({
+        name,
+        family,
+        address: iface.address,
+        mac: iface.mac && iface.mac !== '00:00:00:00:00:00' ? iface.mac : null,
+        internal: !!iface.internal,
+        cidr: iface.cidr || null
+      })
     }
   }
-  return '127.0.0.1'
+  return out
+}
+
+function primaryLanMac() {
+  const preferred = collectNetworkInterfaces().find((iface) => iface.family === 'IPv4' && !iface.internal && iface.mac)
+  if (preferred) return preferred.mac
+  const any = collectNetworkInterfaces().find((iface) => !iface.internal && iface.mac)
+  return any ? any.mac : null
+}
+
+function primaryLanIp() {
+  const preferred = collectNetworkInterfaces().find((iface) => iface.family === 'IPv4' && !iface.internal)
+  return preferred ? preferred.address : '127.0.0.1'
 }
 
 function collectMonitors() {
@@ -69,12 +88,17 @@ function buildDeviceInfo(extra) {
   })()
   const monitors = collectMonitors()
   const primary = monitors.find((m) => m.primary) || monitors[0] || null
+  const hostname = getConfiguredHostname() || os.hostname()
 
   return Object.assign({
     deviceId: getOrCreateDeviceId(),
-    hostname: os.hostname(),
+    legacyDeviceId: getLegacyDeviceId(),
+    hostname,
     hostnameLocal: os.hostname(),
     ip: primaryLanIp(),
+    macAddress: primaryLanMac(),
+    networkInterfaces: collectNetworkInterfaces(),
+    installedAt: getCreatedAt(),
     os: process.platform,
     osArch: process.arch,
     appVersion: pkg.version,
@@ -117,5 +141,7 @@ function buildDeviceInfo(extra) {
 module.exports = {
   buildDeviceInfo,
   collectMonitors,
-  primaryLanIp
+  collectNetworkInterfaces,
+  primaryLanIp,
+  primaryLanMac
 }
