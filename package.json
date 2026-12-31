@@ -1,6 +1,6 @@
 {
   "name": "cleverplayer",
-  "version": "5.3.5",
+  "version": "5.3.8",
   "description": "CLEVER Console & Video Wall Player",
   "main": "index.js",
   "license": "ISC",

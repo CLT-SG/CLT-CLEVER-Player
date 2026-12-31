@@ -9,6 +9,8 @@ All user-editable settings live in a single INI file:
 
 The file uses ordinary INI sections and `KEY=VALUE` lines. Invalid values are logged, replaced with defaults, and startup continues.
 
+After registration, the player also accepts an authenticated CLEVER-Service endpoint update on heartbeat. The update is applied only when it is signed with the stored device token. Unauthenticated announcements cannot rewrite `HOST`.
+
 A commented reference is provided in [`config.example.ini`](../config.example.ini).
 
 ## First launch

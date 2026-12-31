@@ -17,6 +17,7 @@ const {
   storeAppliedConfigRevision
 } = require('./device-id')
 const { isPrivateHost } = require('./config-template')
+const { verifyServerEndpoint, endpointChanged } = require('./server-endpoint')
 const { buildDeviceInfo } = require('./device-info')
 const { getLoggers } = require('./logger')
 
@@ -65,7 +66,7 @@ function controllerBase() {
   const values = configService.getValues()
   const host = values.HOST || '127.0.0.1'
   const port = Number(values.CONTROLLER_PORT) || 80
-  const proto = port === 443 ? 'https' : 'http'
+  const proto = values.CONTROLLER_PROTOCOL === 'https' || port === 443 ? 'https' : 'http'
   return `${proto}://${host}:${port}`
 }
 
@@ -281,6 +282,7 @@ async function heartbeat() {
     if (result.deviceToken) {
       storeCredentials(result)
     }
+    applyAuthenticatedServerEndpoint(result, token)
 
     const pendingRevision = Number(result.configRevision) || 0
     // Pending revisions must go through maybeApplyDesiredConfig so the apply
@@ -338,6 +340,38 @@ async function acknowledgeAppliedConfig() {
  */
 async function pullAndApplyConfig() {
   return heartbeat()
+}
+
+function applyAuthenticatedServerEndpoint(result, deviceToken) {
+  const { playerLog, errorLog } = getLoggers()
+  const endpoint = result && result.serverEndpoint
+  if (!endpoint) return false
+  const token = deviceToken || getStoredDeviceToken()
+  if (!verifyServerEndpoint(endpoint, token)) {
+    errorLog.warn('Ignored unauthenticated CLEVER-Service endpoint update')
+    return false
+  }
+  const values = configService.getValues()
+  if (!endpointChanged(values, endpoint)) {
+    return false
+  }
+  configService.updateValues({
+    HOST: String(endpoint.host),
+    CONTROLLER_PORT: Number(endpoint.port) || values.CONTROLLER_PORT,
+    CONTROLLER_PROTOCOL: endpoint.protocol === 'https' ? 'https' : 'http'
+  })
+  playerLog.info('Applied authenticated CLEVER-Service endpoint update', {
+    host: endpoint.host,
+    port: endpoint.port,
+    protocol: endpoint.protocol,
+    revision: endpoint.revision
+  })
+  if (applyConfigHandler) {
+    Promise.resolve(applyConfigHandler({ serverEndpoint: endpoint }, Number(endpoint.revision) || 0, { endpointChanged: true })).catch((err) => {
+      errorLog.warn('Failed reloading after server endpoint update', err && err.message)
+    })
+  }
+  return true
 }
 
 function applyDesiredConfigLocally(config) {
@@ -398,6 +432,7 @@ module.exports = {
   currentAppliedRole,
   getLastAppliedRevision,
   controllerBase,
+  applyAuthenticatedServerEndpoint,
   postJson,
   connectionPath,
   refreshAccessToken,
