@@ -25,6 +25,8 @@ const { getLoggers } = require('./logger')
 let heartbeatTimer = null
 let lastAppliedRevision = 0
 let applyConfigHandler = null
+let registrationLostHandler = null
+let handlingLostRegistration = false
 let applyingRevision = null
 let pendingConfigError = null
 
@@ -149,6 +151,43 @@ function setApplyConfigHandler(fn) {
   applyConfigHandler = typeof fn === 'function' ? fn : null
 }
 
+function setRegistrationLostHandler(fn) {
+  registrationLostHandler = typeof fn === 'function' ? fn : null
+}
+
+function isLostRegistrationError(err) {
+  if (!err || (err.statusCode !== 422 && err.statusCode !== 403)) return false
+  const message = String(err.message || '').toLowerCase()
+  return message.includes('revoked')
+    || message.includes('not registered')
+    || message.includes('invalid or missing devicetoken')
+    || message.includes('device is not authorized')
+    || message.includes('device not found')
+}
+
+async function handleLostRegistration(err) {
+  if (!isLostRegistrationError(err) || handlingLostRegistration) return false
+  handlingLostRegistration = true
+  const hadCredential = Boolean(getStoredDeviceToken() || getStoredAccessToken())
+  try {
+    clearCredentials()
+    stopHeartbeatLoop()
+    try {
+      require('./command-loop').stopCommandLoop()
+    } catch {
+      // command loop may not be running
+    }
+    const claimed = await tryClaimPendingToken(getOrCreateDeviceId())
+    if (claimed) return true
+    if (hadCredential && registrationLostHandler) {
+      await registrationLostHandler()
+    }
+    return false
+  } finally {
+    handlingLostRegistration = false
+  }
+}
+
 function currentAppliedRole() {
   const values = configService.getValues()
   const role = String(values.CTRL_TYPE || values.ctrltype || '').toLowerCase()
@@ -205,10 +244,14 @@ async function announce() {
       regenerateDeviceIdAfterCollision()
       return announce()
     }
-    if (err && (err.statusCode === 422 || err.statusCode === 403)) {
-      if (String(err.message || '').toLowerCase().includes('revoked')) {
-        clearCredentials()
+    if (isLostRegistrationError(err)) {
+      const claimed = await handleLostRegistration(err)
+      if (claimed) {
+        return announce()
       }
+      throw err
+    }
+    if (err && (err.statusCode === 422 || err.statusCode === 403)) {
       const claimed = await tryClaimPendingToken(info.deviceId)
       if (claimed) {
         return announce()
@@ -338,6 +381,12 @@ async function heartbeat() {
 
     return result
   } catch (err) {
+    if (isLostRegistrationError(err)) {
+      const claimed = await handleLostRegistration(err)
+      if (claimed) {
+        return heartbeat()
+      }
+    }
     errorLog.warn('Player heartbeat failed', err && err.message)
     throw err
   }
@@ -445,6 +494,9 @@ module.exports = {
   startHeartbeatLoop,
   stopHeartbeatLoop,
   setApplyConfigHandler,
+  setRegistrationLostHandler,
+  isLostRegistrationError,
+  handleLostRegistration,
   applyDesiredConfigLocally,
   getOrCreateDeviceId,
   currentAppliedRole,

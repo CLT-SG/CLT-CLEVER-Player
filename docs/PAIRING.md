@@ -18,6 +18,8 @@ A public hostname entered without a scheme uses HTTPS on port 443. A private LAN
 
 Heartbeat announcements do not replace the configured server URL.
 
+If an administrator unregisters or deletes the player on CLEVER-Service, the next heartbeat or command poll is rejected. The player clears the stored credentials and returns to the pairing setup page. The permanent Device ID is kept.
+
 ## Credentials
 
 Device credentials stay in the local device identity file with restricted permissions. The setup page shows the Device ID and hostname. It does not show device tokens.
