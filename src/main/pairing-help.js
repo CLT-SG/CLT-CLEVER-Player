@@ -16,7 +16,7 @@ function pairingFailureHelp(error, context = {}) {
         'Use the internet name, for example clever.closed-loop.biz.',
         'Or use the local address, for example 192.168.1.44.',
         'Do not enter the player hostname. That name is shown above and is not the CLEVER Server address.',
-        'Save the CLEVER Server host, then start pairing.'
+        'Enter the CLEVER-Service URL, then connect and request a pairing code.'
       ]
     }
   }
@@ -153,8 +153,8 @@ function setupGuideSteps() {
     'Check the Device ID, player hostname, LAN MAC, and local IP on this screen.',
     'Enter the CLEVER Server host. Use clever.closed-loop.biz for internet access, or 192.168.1.44 for a local CLEVER Server.',
     'Save the CLEVER Server host. The Device ID does not change when the host or network changes.',
-    'Start pairing. The player shows a six-digit OTP for five minutes.',
-    'In CLEVER Server, open Video Wall & Console, choose Scan Players, and activate this Device ID with that OTP.',
+    'Connect to CLEVER-Service. The server generates a six-digit pairing code that lasts five minutes.',
+    'In CLEVER-Service, open Admin, Device Management, Pairing, and enter that code.',
     'Keep this player open until it reports that the device is registered. It then opens the assigned Video Wall or Console view.'
   ]
 }

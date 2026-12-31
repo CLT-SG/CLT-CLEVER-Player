@@ -147,10 +147,20 @@
 			serialkey: serialkey
 		}
 		if (ipcRenderer) {
-			if (isValidHost(hostaddress)) {
+			if (isValidHost(hostaddress) || /^https?:\/\//i.test(hostaddress)) {
+				if (config.hostserver && hostaddress !== config.hostserver) {
+					var confirmed = confirm('Changing the CLEVER-Service address disconnects the current registration and clears credentials for the previous server. The Device ID stays the same. Continue?')
+					if (!confirmed) return
+					ipcRenderer.invoke('setup-change-server', { url: hostaddress, confirmed: true }).then(function () {
+						ipcRenderer.send('app-reload')
+					}).catch(function (err) {
+						alert((err && err.message) || 'Could not change server')
+					})
+					return
+				}
 				ipcRenderer.send('app-configsave', argsObj)
 			} else {
-				alert('Please enter a valid IP address or hostname')
+				alert('Please enter a valid CLEVER-Service URL, hostname, or IP address')
 			}
 		} else {
 			console.log('electron required')

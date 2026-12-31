@@ -381,12 +381,69 @@ function registerIpcHandlers({ getWindows, reloadPlayer, finishStartupSplash }) 
     if (!validateSender(event, 'setup-start-pairing')) {
       throw new Error('Blocked')
     }
-    const pairing = require('./pairing')
-    try {
-      return await pairing.startPairing()
-    } catch {
-      return pairing.publicPairingState()
+    return require('./pairing').startPairing()
+  })
+
+  ipcMain.handle('setup-test-server', async (event, serviceUrl) => {
+    if (!validateSender(event, 'setup-test-server')) {
+      throw new Error('Blocked')
     }
+    try {
+      return await require('./pairing').testServerConnection(serviceUrl)
+    } catch (err) {
+      return {
+        ok: false,
+        message: err && err.message,
+        help: err && err.help,
+        fingerprint: err && err.fingerprint
+      }
+    }
+  })
+
+  ipcMain.handle('setup-connect-pair', async (event, serviceUrl) => {
+    if (!validateSender(event, 'setup-connect-pair')) {
+      throw new Error('Blocked')
+    }
+    try {
+      return await require('./pairing').connectAndPair(serviceUrl)
+    } catch (err) {
+      return {
+        ok: false,
+        message: err && err.message,
+        help: err && err.help,
+        fingerprint: err && err.fingerprint
+      }
+    }
+  })
+
+  ipcMain.handle('setup-cancel-pairing', async (event) => {
+    if (!validateSender(event, 'setup-cancel-pairing')) {
+      throw new Error('Blocked')
+    }
+    return require('./pairing').cancelPairing()
+  })
+
+  ipcMain.handle('setup-refresh-pairing', async (event) => {
+    if (!validateSender(event, 'setup-refresh-pairing')) {
+      throw new Error('Blocked')
+    }
+    return require('./pairing').pollPairingStatus()
+  })
+
+  ipcMain.handle('setup-change-server', async (event, payload) => {
+    if (!validateSender(event, 'setup-change-server')) {
+      throw new Error('Blocked')
+    }
+    const body = payload && typeof payload === 'object' ? payload : { url: payload, confirmed: false }
+    return require('./pairing').changeServer(body.url, !!body.confirmed)
+  })
+
+  ipcMain.handle('setup-trust-certificate', async (event, payload) => {
+    if (!validateSender(event, 'setup-trust-certificate')) {
+      throw new Error('Blocked')
+    }
+    const body = payload && typeof payload === 'object' ? payload : {}
+    return require('./pairing').pinServerCertificate(body.hostname, body.fingerprint)
   })
 
   ipcMain.handle('boot-finished', (event) => {
