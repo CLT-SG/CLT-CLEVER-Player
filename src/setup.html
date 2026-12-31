@@ -382,7 +382,7 @@
     <main>
       <p class="eyebrow">CLEVER Device</p>
       <h1>Video Wall setup</h1>
-      <p class="lede">Follow these steps to connect this player to CLEVER Server and pair it.</p>
+      <p class="lede">Connect this player to CLEVER-Service, then wait for an administrator to approve the pairing code.</p>
       <ol class="guide" id="guide"></ol>
       <dl class="meta">
         <div><dt>Device ID</dt><dd id="deviceId">-</dd></div>
@@ -392,22 +392,28 @@
         <div><dt>Network</dt><dd id="network">-</dd></div>
       </dl>
       <div class="field">
-        <label for="serviceHost">CLEVER Server host</label>
-        <input id="serviceHost" maxlength="253" autocomplete="off" spellcheck="false" placeholder="clever.closed-loop.biz or 192.168.1.44">
-        <p class="hint">Use the internet name, such as clever.closed-loop.biz, or the local address, such as 192.168.1.44. You can also enter host:port.</p>
+        <label for="serviceHost">CLEVER-Service URL</label>
+        <input id="serviceHost" maxlength="253" autocomplete="off" spellcheck="false" placeholder="https://clever.closed-loop.biz">
+        <p class="hint">Enter the HTTPS URL, hostname, or host and custom port. Example: https://clever.closed-loop.biz</p>
       </div>
       <p class="actions">
-        <button id="save" class="secondary" type="button">Save server host</button>
-        <button id="pair" class="primary" type="button" disabled>Start pairing</button>
+        <button id="save" class="primary" type="button">Connect and request pairing code</button>
+        <button id="pair" class="secondary" type="button">Regenerate pairing code</button>
+        <button id="retry" class="secondary" type="button">Retry server connection</button>
+        <button id="change" class="secondary" type="button">Change server address</button>
       </p>
+      <p class="hint" id="serverSummary">Server: not connected</p>
       <section id="pairing">
         <h2>Pairing</h2>
-        <p>Keep this screen open. In CLEVER Server, scan players and enter this OTP for the Device ID above.</p>
+        <p>Keep this screen open. In CLEVER-Service, open Admin → Device Management → Pairing and enter this code.</p>
         <div class="otp" id="otp">------</div>
         <p id="countdown"></p>
-        <p class="status" id="status"></p>
+        <p class="status" id="status">Status: Waiting for administrator approval</p>
         <p class="actions">
-          <button id="renew" class="secondary" type="button" hidden>Request new OTP</button>
+          <button id="renew" class="secondary" type="button" hidden>Regenerate pairing code</button>
+          <button id="refresh" class="secondary" type="button">Refresh pairing status</button>
+          <button id="cancel" class="secondary" type="button">Cancel pairing</button>
+          <button id="trust" class="secondary" type="button" hidden>Trust this server certificate</button>
         </p>
       </section>
       <p class="status" id="message"></p>

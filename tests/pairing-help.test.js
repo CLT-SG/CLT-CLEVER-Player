@@ -8,10 +8,9 @@ test('setup guide explains service host and OTP pairing', () => {
   const steps = setupGuideSteps().join(' ')
   assert.match(steps, /clever\.closed-loop\.biz/)
   assert.match(steps, /192\.168\.1\.44/)
-  assert.match(steps, /six-digit OTP/)
-  assert.match(steps, /Scan Players/)
-  assert.match(steps, /CLEVER Server/)
-  assert.doesNotMatch(steps, /CLEVER-Service/)
+  assert.match(steps, /six-digit pairing code/)
+  assert.match(steps, /Device Management/)
+  assert.match(steps, /CLEVER-Service/)
 })
 
 test('connection failures include troubleshooting steps', () => {

@@ -38,6 +38,7 @@ Do **not** install Electron globally. The project pins Electron as a local
 | Production build & deployment | [docs/PRODUCTION.md](./docs/PRODUCTION.md) |
 | Release process & GitHub Actions | [docs/RELEASE.md](./docs/RELEASE.md) |
 | Troubleshooting & logs | [docs/TROUBLESHOOTING.md](./docs/TROUBLESHOOTING.md) |
+| Remote pairing and server switch | [docs/PAIRING.md](./docs/PAIRING.md) |
 | Security notes | [docs/SECURITY.md](./docs/SECURITY.md) |
 
 ## Scripts

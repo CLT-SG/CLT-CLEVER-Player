@@ -119,6 +119,14 @@ async function pollOnce() {
     if (err && err.statusCode === 403) {
       await refreshAccessToken()
     }
+    try {
+      const registration = require('./registration')
+      if (registration.isLostRegistrationError(err)) {
+        await registration.handleLostRegistration(err)
+      }
+    } catch {
+      // registration recovery is best-effort
+    }
     errorLog.warn('Player command poll failed', err && err.message)
   }
 }

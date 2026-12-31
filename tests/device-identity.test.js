@@ -62,8 +62,16 @@ test('a stored device token ends setup and counts as registered', () => {
   assert.equal(pairing.isRegisteredDevice(), false)
 
   deviceId.storeCredentials({ deviceToken: 'token-for-test' })
+  deviceId.storePairingSessionId('session-old')
   assert.equal(pairing.isRegisteredDevice(), true)
   assert.equal(pairing.needsSetupScreen(), false)
+
+  const keptId = deviceId.getOrCreateDeviceId()
+  deviceId.clearServerBinding()
+  assert.equal(deviceId.getOrCreateDeviceId(), keptId)
+  assert.equal(deviceId.getStoredDeviceToken(), null)
+  assert.equal(deviceId.getStoredPairingSessionId(), null)
+  assert.equal(pairing.needsSetupScreen(), true)
 
   paths.getAppDir = original
   fs.rmSync(tmp, { recursive: true, force: true })
@@ -74,19 +82,33 @@ test('setup host targets CLEVER Server on the internet or the local network', ()
   const commands = require('../src/main/command-loop')
   assert.deepEqual(pairing.parseServiceTarget('clever.closed-loop.biz'), {
     host: 'clever.closed-loop.biz',
-    port: null
+    port: null,
+    protocol: null,
+    href: null
   })
   assert.deepEqual(pairing.parseServiceTarget('192.168.1.44'), {
     host: '192.168.1.44',
-    port: null
+    port: null,
+    protocol: null,
+    href: null
   })
   assert.deepEqual(pairing.parseServiceTarget('https://clever.closed-loop.biz'), {
     host: 'clever.closed-loop.biz',
-    port: 443
+    port: 443,
+    protocol: 'https',
+    href: 'https://clever.closed-loop.biz'
+  })
+  assert.deepEqual(pairing.parseServiceTarget('https://clever.closed-loop.biz:8443'), {
+    host: 'clever.closed-loop.biz',
+    port: 8443,
+    protocol: 'https',
+    href: 'https://clever.closed-loop.biz:8443'
   })
   assert.deepEqual(pairing.parseServiceTarget('192.168.1.44:8000'), {
     host: '192.168.1.44',
-    port: 8000
+    port: 8000,
+    protocol: 'http',
+    href: null
   })
   assert.equal(pairing.parseServiceTarget('bad host'), null)
   assert.equal(pairing.parseServiceTarget(''), null)
@@ -109,12 +131,16 @@ test('saving the setup host writes the CLEVER Server address', () => {
   const internet = pairing.saveServiceHost('clever.closed-loop.biz')
   assert.equal(internet.serviceHost, 'clever.closed-loop.biz')
   assert.equal(configService.getValues().HOST, 'clever.closed-loop.biz')
+  assert.equal(configService.getValues().CONTROLLER_PROTOCOL, 'https')
+  assert.equal(Number(configService.getValues().CONTROLLER_PORT), 443)
 
   const local = pairing.saveServiceHost('192.168.1.44')
   assert.equal(local.serviceHost, '192.168.1.44')
   assert.equal(configService.getValues().HOST, '192.168.1.44')
+  assert.equal(configService.getValues().CONTROLLER_PROTOCOL, 'http')
+  assert.equal(Number(configService.getValues().CONTROLLER_PORT), 80)
 
-  assert.throws(() => pairing.saveServiceHost('Lobby Wall'), /CLEVER Server/)
+  assert.throws(() => pairing.saveServiceHost('Lobby Wall'), /CLEVER-Service/)
 
   paths.getAppDir = original
   configService.resetForTests()

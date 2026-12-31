@@ -245,6 +245,10 @@ function createWindows() {
 
   try {
     const registration = require('./src/main/registration')
+    registration.setRegistrationLostHandler(async () => {
+      getLoggers().playerLog.info('Server registration ended; returning to pairing setup')
+      await reloadPlayer()
+    })
     registration.setApplyConfigHandler(async (desired, revision, meta) => {
       const { playerLog } = getLoggers()
       const previousRole = (meta && meta.previousRole) || registration.currentAppliedRole()

@@ -18,12 +18,15 @@ const {
 } = require('./device-id')
 const { isPrivateHost } = require('./config-template')
 const { verifyServerEndpoint, endpointChanged } = require('./server-endpoint')
+const { certificateAllowed, fingerprintFromCert } = require('./tls-trust')
 const { buildDeviceInfo } = require('./device-info')
 const { getLoggers } = require('./logger')
 
 let heartbeatTimer = null
 let lastAppliedRevision = 0
 let applyConfigHandler = null
+let registrationLostHandler = null
+let handlingLostRegistration = false
 let applyingRevision = null
 let pendingConfigError = null
 
@@ -67,10 +70,14 @@ function controllerBase() {
   const host = values.HOST || '127.0.0.1'
   const port = Number(values.CONTROLLER_PORT) || 80
   const proto = values.CONTROLLER_PROTOCOL === 'https' || port === 443 ? 'https' : 'http'
+  const defaultPort = proto === 'https' ? 443 : 80
+  if (Number(port) === defaultPort) {
+    return `${proto}://${host}`
+  }
   return `${proto}://${host}:${port}`
 }
 
-function postJson(pathname, body, timeoutMs) {
+function requestJson(method, pathname, body, timeoutMs) {
   return new Promise((resolve, reject) => {
     let url
     try {
@@ -78,21 +85,31 @@ function postJson(pathname, body, timeoutMs) {
     } catch (err) {
       return reject(err)
     }
-    const payload = Buffer.from(JSON.stringify(body || {}))
+    const payload = body == null ? null : Buffer.from(JSON.stringify(body || {}))
     const lib = url.protocol === 'https:' ? https : http
     const req = lib.request({
       protocol: url.protocol,
       hostname: url.hostname,
       port: url.port || (url.protocol === 'https:' ? 443 : 80),
       path: url.pathname + url.search,
-      method: 'POST',
+      method: method || 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Content-Length': payload.length,
+        'Content-Length': payload ? payload.length : 0,
         Accept: 'application/json'
       },
       timeout: timeoutMs || 8000,
-      rejectUnauthorized: url.protocol === 'https:' && !isPrivateHost(url.hostname)
+      rejectUnauthorized: url.protocol === 'https:',
+      checkServerIdentity: url.protocol === 'https:'
+        ? (hostname, cert) => {
+            const defaultCheck = require('tls').checkServerIdentity(hostname, cert)
+            if (!defaultCheck) return undefined
+            if (certificateAllowed(hostname, cert)) return undefined
+            const err = defaultCheck
+            err.fingerprint = fingerprintFromCert(cert)
+            return err
+          }
+        : undefined
     }, (res) => {
       const chunks = []
       res.on('data', (c) => chunks.push(c))
@@ -117,13 +134,58 @@ function postJson(pathname, body, timeoutMs) {
     req.on('timeout', () => {
       req.destroy(new Error('timeout'))
     })
-    req.write(payload)
+    if (payload) req.write(payload)
     req.end()
   })
 }
 
+function postJson(pathname, body, timeoutMs) {
+  return requestJson('POST', pathname, body, timeoutMs)
+}
+
+function getJson(pathname, timeoutMs) {
+  return requestJson('GET', pathname, null, timeoutMs)
+}
+
 function setApplyConfigHandler(fn) {
   applyConfigHandler = typeof fn === 'function' ? fn : null
+}
+
+function setRegistrationLostHandler(fn) {
+  registrationLostHandler = typeof fn === 'function' ? fn : null
+}
+
+function isLostRegistrationError(err) {
+  if (!err || (err.statusCode !== 422 && err.statusCode !== 403)) return false
+  const message = String(err.message || '').toLowerCase()
+  return message.includes('revoked')
+    || message.includes('not registered')
+    || message.includes('invalid or missing devicetoken')
+    || message.includes('device is not authorized')
+    || message.includes('device not found')
+}
+
+async function handleLostRegistration(err) {
+  if (!isLostRegistrationError(err) || handlingLostRegistration) return false
+  handlingLostRegistration = true
+  const hadCredential = Boolean(getStoredDeviceToken() || getStoredAccessToken())
+  try {
+    clearCredentials()
+    stopHeartbeatLoop()
+    try {
+      require('./command-loop').stopCommandLoop()
+    } catch {
+      // command loop may not be running
+    }
+    const claimed = await tryClaimPendingToken(getOrCreateDeviceId())
+    if (claimed) return true
+    if (hadCredential && registrationLostHandler) {
+      await registrationLostHandler()
+    }
+    return false
+  } finally {
+    handlingLostRegistration = false
+  }
 }
 
 function currentAppliedRole() {
@@ -134,7 +196,10 @@ function currentAppliedRole() {
 
 async function tryClaimPendingToken(deviceId) {
   try {
-    const result = await postJson('/api/player/claim', { deviceId })
+    const result = await postJson('/api/player/claim', {
+      deviceId,
+      sessionId: require('./device-id').getStoredPairingSessionId() || undefined
+    })
     if (result && result.deviceToken) {
       storeCredentials(result)
       return result.deviceToken
@@ -179,10 +244,14 @@ async function announce() {
       regenerateDeviceIdAfterCollision()
       return announce()
     }
-    if (err && (err.statusCode === 422 || err.statusCode === 403)) {
-      if (String(err.message || '').toLowerCase().includes('revoked')) {
-        clearCredentials()
+    if (isLostRegistrationError(err)) {
+      const claimed = await handleLostRegistration(err)
+      if (claimed) {
+        return announce()
       }
+      throw err
+    }
+    if (err && (err.statusCode === 422 || err.statusCode === 403)) {
       const claimed = await tryClaimPendingToken(info.deviceId)
       if (claimed) {
         return announce()
@@ -312,6 +381,12 @@ async function heartbeat() {
 
     return result
   } catch (err) {
+    if (isLostRegistrationError(err)) {
+      const claimed = await handleLostRegistration(err)
+      if (claimed) {
+        return heartbeat()
+      }
+    }
     errorLog.warn('Player heartbeat failed', err && err.message)
     throw err
   }
@@ -355,23 +430,15 @@ function applyAuthenticatedServerEndpoint(result, deviceToken) {
   if (!endpointChanged(values, endpoint)) {
     return false
   }
-  configService.updateValues({
-    HOST: String(endpoint.host),
-    CONTROLLER_PORT: Number(endpoint.port) || values.CONTROLLER_PORT,
-    CONTROLLER_PROTOCOL: endpoint.protocol === 'https' ? 'https' : 'http'
-  })
-  playerLog.info('Applied authenticated CLEVER-Service endpoint update', {
+  // Server switching is an explicit operator action. Heartbeat announcements
+  // must not replace the configured CLEVER-Service URL.
+  playerLog.info('Ignored automatic CLEVER-Service endpoint change; use Change Server on the player', {
     host: endpoint.host,
     port: endpoint.port,
     protocol: endpoint.protocol,
     revision: endpoint.revision
   })
-  if (applyConfigHandler) {
-    Promise.resolve(applyConfigHandler({ serverEndpoint: endpoint }, Number(endpoint.revision) || 0, { endpointChanged: true })).catch((err) => {
-      errorLog.warn('Failed reloading after server endpoint update', err && err.message)
-    })
-  }
-  return true
+  return false
 }
 
 function applyDesiredConfigLocally(config) {
@@ -427,6 +494,9 @@ module.exports = {
   startHeartbeatLoop,
   stopHeartbeatLoop,
   setApplyConfigHandler,
+  setRegistrationLostHandler,
+  isLostRegistrationError,
+  handleLostRegistration,
   applyDesiredConfigLocally,
   getOrCreateDeviceId,
   currentAppliedRole,
@@ -434,6 +504,7 @@ module.exports = {
   controllerBase,
   applyAuthenticatedServerEndpoint,
   postJson,
+  getJson,
   connectionPath,
   refreshAccessToken,
   clearCredentials

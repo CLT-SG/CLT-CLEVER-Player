@@ -171,8 +171,30 @@ function clearCredentials() {
     refreshToken: null,
     accessToken: null,
     accessExpiresAt: null,
-    setupComplete: false
+    setupComplete: false,
+    pairingSessionId: null
   })
+}
+
+function clearServerBinding() {
+  writeDeviceFile({
+    deviceToken: null,
+    refreshToken: null,
+    accessToken: null,
+    accessExpiresAt: null,
+    setupComplete: false,
+    pairingSessionId: null,
+    configAppliedRevision: 0
+  })
+}
+
+function storePairingSessionId(sessionId) {
+  writeDeviceFile({ pairingSessionId: sessionId ? String(sessionId) : null })
+}
+
+function getStoredPairingSessionId() {
+  const raw = readDeviceFile()
+  return raw && raw.pairingSessionId ? String(raw.pairingSessionId) : null
 }
 
 function getAppliedConfigRevision() {
@@ -224,6 +246,9 @@ module.exports = {
   storeDeviceToken,
   storeCredentials,
   clearCredentials,
+  clearServerBinding,
+  storePairingSessionId,
+  getStoredPairingSessionId,
   getAppliedConfigRevision,
   storeAppliedConfigRevision,
   rememberCommandId,
